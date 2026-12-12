@@ -101,6 +101,7 @@ class TrackerSnapshot {
     required this.resumedSession,
     required this.sessionStartedUtc,
     required this.gameConnected,
+    this.characterLeague = '',
     required this.inMap,
     required this.trackingPaused,
     required this.status,
@@ -131,6 +132,7 @@ class TrackerSnapshot {
   final bool resumedSession;
   final DateTime? sessionStartedUtc;
   final bool gameConnected;
+  final String characterLeague;
   final bool inMap;
   final bool trackingPaused;
   final String status;
@@ -173,6 +175,7 @@ class TrackerSnapshot {
           json['sessionStartedUtc'] as String? ?? '',
         ),
         gameConnected: json['gameConnected'] as bool? ?? false,
+        characterLeague: json['characterLeague'] as String? ?? '',
         inMap: json['inMap'] as bool? ?? false,
         trackingPaused: json['trackingPaused'] as bool? ?? false,
         status: json['status'] as String? ?? '',

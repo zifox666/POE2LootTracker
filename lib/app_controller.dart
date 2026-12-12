@@ -116,6 +116,7 @@ class AppController extends ChangeNotifier {
   bool get isInstalledEdition => updateService.isInstalledEdition;
 
   String get leagueName {
+    if (snapshot.characterLeague.isNotEmpty) return snapshot.characterLeague;
     final league = settings['league']?.toString().trim() ?? '';
     return league.isEmpty ? 'Standard' : league;
   }
@@ -630,6 +631,7 @@ const defaultSettings = <String, dynamic>{
 Map<String, dynamic> snapshotToJson(TrackerSnapshot value) => {
   'activeSessionId': value.activeSessionId,
   'gameConnected': value.gameConnected,
+  'characterLeague': value.characterLeague,
   'inMap': value.inMap,
   'trackingPaused': value.trackingPaused,
   'status': value.status,

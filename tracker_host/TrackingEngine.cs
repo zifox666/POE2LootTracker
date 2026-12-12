@@ -58,6 +58,9 @@ internal sealed class LootTrackerEngine : IDisposable
     private DateTime nextAutoSaveUtc;
     private DateTime nextPriceRefreshCheckUtc;
     private DateTime nextLeagueRefreshCheckUtc;
+    private DateTime nextCharacterLeagueCheckUtc;
+    private string characterLeague = string.Empty;
+    private string appliedCharacterLeague = string.Empty;
     private DateTime? safeZoneEnteredUtc;
     private MapRun? current;
     private Dictionary<string, long>? baseline;
@@ -143,6 +146,10 @@ internal sealed class LootTrackerEngine : IDisposable
         }
 
         bool gameConnected = Core.Process.Pid != 0;
+        if (!gameConnected || Core.States.GameCurrentState is GameStateTypes.LoginState or GameStateTypes.SelectCharacterState)
+        {
+            this.characterLeague = this.appliedCharacterLeague = string.Empty;
+        }
         if (!gameConnected)
         {
             this.HandleGameUnavailable(now);
@@ -158,6 +165,11 @@ internal sealed class LootTrackerEngine : IDisposable
             return;
         }
 
+        if (now >= this.nextCharacterLeagueCheckUtc)
+        {
+            this.nextCharacterLeagueCheckUtc = now.AddSeconds(1);
+            this.UpdateCharacterLeague();
+        }
         this.UpdateAreaState();
         this.ApplyAutomaticTrackingState(DateTime.UtcNow, gameConnected: true);
         this.UpdateLiveInventory();
@@ -255,7 +267,8 @@ internal sealed class LootTrackerEngine : IDisposable
             mapSummaries,
             this.priceCache.LastSyncUtc,
             this.priceCache.Status,
-            this.priceCache.LastError);
+            this.priceCache.LastError,
+            this.characterLeague);
     }
 
     public void ResetSession()
@@ -438,6 +451,33 @@ internal sealed class LootTrackerEngine : IDisposable
     public string LeagueError => NinjaLeagues.LastError;
 
     public void RefreshLeagues() => NinjaLeagues.StartRefresh(this.leagueCachePath);
+
+    private void UpdateCharacterLeague()
+    {
+        var address = Core.States.InGameStateObject.CurrentAreaInstance.ServerDataObject.Address;
+        string league = address != IntPtr.Zero && this.EnsureProcess()
+            ? this.ReadStdWString(address + this.settings.Offsets.ServerDataLeague).Trim()
+            : string.Empty;
+        this.characterLeague = league.Any(char.IsControl) ? string.Empty : league;
+        if (this.characterLeague.Length == 0 || this.appliedCharacterLeague == this.characterLeague)
+            return;
+
+        this.appliedCharacterLeague = string.Empty;
+        var market = NinjaLeagues.All.FirstOrDefault(entry =>
+            string.Equals(entry.Name, this.characterLeague, StringComparison.OrdinalIgnoreCase));
+        if (market == null) return;
+        if (!string.Equals(this.settings.League, market.Name, StringComparison.OrdinalIgnoreCase))
+        {
+            if (this.runs.Count > 0)
+            {
+                bool wasPaused = this.trackingPaused;
+                this.ResetSession();
+                if (wasPaused) this.Pause();
+            }
+            this.ChangeLeague(market.Name);
+        }
+        this.appliedCharacterLeague = this.characterLeague;
+    }
 
     public void ChangeLeague(string league)
     {
@@ -1553,8 +1593,7 @@ internal sealed class LootTrackerEngine : IDisposable
     }
 
     /// Closes the session out for good: ends its open map, freezes per-map profits, and flips its
-    /// status to archived so the next launch does not offer to resume it. Only reached by an
-    /// explicit "new session".
+    /// status to archived so the next launch does not offer to resume it.
     private void ArchiveSession()
     {
         if (this.runs.Count == 0)

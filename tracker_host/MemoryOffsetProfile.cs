@@ -2,6 +2,7 @@ namespace LootTracker.App;
 
 internal sealed class MemoryOffsetProfile
 {
+    public int ServerDataLeague { get; set; } = 0x22E0;
     public int ServerDataPlayerVector { get; set; } = 0x48;
     public int PlayerInventoriesVector { get; set; } = 0x320;
     public int InventoryArrayStride { get; set; } = 0x18;

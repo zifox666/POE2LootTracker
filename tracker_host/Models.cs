@@ -87,7 +87,8 @@ internal sealed record TrackerSnapshot(
     IReadOnlyList<MapSummary> Maps,
     DateTime PriceUpdatedUtc,
     PriceSyncStatus PriceStatus,
-    string PriceError);
+    string PriceError,
+    string CharacterLeague = "");
 
 internal sealed class ActiveSessionState
 {

@@ -105,7 +105,9 @@ internal sealed class HostServer
                 lock (engineGate)
                 {
                     game.Pump();
+                    string previousLeague = settings.League;
                     engine.Tick();
+                    if (previousLeague != settings.League) Send("settingsChanged", SettingsPayload());
                     if (now >= nextSnapshotUtc)
                     {
                         nextSnapshotUtc = now.AddMilliseconds(250);
