@@ -20,7 +20,8 @@ internal sealed class GameHost : IDisposable
 
         var initialize = typeof(Core).GetMethod("InitializeCororutines", BindingFlags.NonPublic | BindingFlags.Static)
             ?? throw new MissingMethodException(typeof(Core).FullName, "InitializeCororutines");
-        initialize.Invoke(null, null);
+        // The tracker reads inventory and entities. It does not consume the overlay file-preload index.
+        initialize.Invoke(null, [false]);
 
         this.perFrameEvent = GetEvent("PerFrameDataUpdate");
         this.postPerFrameEvent = GetEvent("PostPerFrameDataUpdate");

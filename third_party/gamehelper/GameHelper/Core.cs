@@ -139,11 +139,14 @@ namespace GameHelper
         /// <summary>
         ///     Initializes the <see cref="Core" /> class coroutines.
         /// </summary>
-        internal static void InitializeCororutines()
+        internal static void InitializeCororutines(bool trackLoadedFiles = true)
         {
             CoroutineHandler.Start(GameClosedActions());
             CoroutineHandler.Start(UpdateStatesData(), priority: int.MaxValue - 3);
-            CoroutineHandler.Start(UpdateFilesData(), priority: int.MaxValue - 2);
+            if (trackLoadedFiles)
+            {
+                CoroutineHandler.Start(UpdateFilesData(), priority: int.MaxValue - 2);
+            }
             CoroutineHandler.Start(UpdateAreaChangeData(), priority: int.MaxValue - 1);
             CoroutineHandler.Start(UpdateCullData(), priority: int.MaxValue);
             CoroutineHandler.Start(UpdateRotationSelectorData(), priority: int.MaxValue);
