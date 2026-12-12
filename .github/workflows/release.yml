@@ -21,6 +21,10 @@ jobs:
         with:
           dotnet-version: 10.0.x
 
+      - name: Install unzip for Flutter setup
+        shell: pwsh
+        run: choco install unzip --yes --no-progress
+
       - name: Set up Flutter
         uses: subosito/flutter-action@v2
         with:
