@@ -35,7 +35,7 @@ class QiandaoPriceService {
     final uri = Uri.parse('$base/v1/poe2/prices').replace(
       queryParameters: const {
         'tagId': '1707645',
-        'leagueId': '3794866',
+        'leagueId': '269603', // 千岛「国际服 / 赛季 / 普通」
         'name': '神圣石',
         'offset': '0',
         'limit': '20',
