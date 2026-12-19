@@ -65,6 +65,8 @@ internal sealed class LootTrackerEngine : IDisposable
     private MapRun? current;
     private Dictionary<string, long>? baseline;
     private Dictionary<string, long>? previousInventory;
+    private int baselinePlayers;
+    private int snapshotPlayers;
     private Dictionary<string, long> liveLegDelta = new(StringComparer.Ordinal);
     private string lastZoneHash = string.Empty;
     private bool baselinePending;
@@ -531,6 +533,7 @@ internal sealed class LootTrackerEngine : IDisposable
         if (this.baselinePending && this.TrySnapshotInventory(out var snapshot))
         {
             this.baseline = snapshot;
+            this.baselinePlayers = this.snapshotPlayers;
             this.previousInventory = new Dictionary<string, long>(snapshot, StringComparer.Ordinal);
             this.baselinePending = false;
             this.liveLegDelta.Clear();
@@ -551,8 +554,7 @@ internal sealed class LootTrackerEngine : IDisposable
             this.BankActiveTime(now);
             if (wasOnMap && this.current != null && this.baseline != null && this.TrySnapshotInventory(out var outgoing))
             {
-                this.ObserveRecentPickups(outgoing, now);
-                MergeInto(this.current.Gained, Diff(outgoing, this.baseline));
+                this.CloseLeg(outgoing, now);
             }
 
             this.current = this.runs.LastOrDefault(run => string.Equals(run.Hash, hash, StringComparison.Ordinal));
@@ -597,8 +599,7 @@ internal sealed class LootTrackerEngine : IDisposable
             this.BankActiveTime(now);
             if (this.baseline != null && this.TrySnapshotInventory(out var snapshot))
             {
-                this.ObserveRecentPickups(snapshot, now);
-                MergeInto(this.current.Gained, Diff(snapshot, this.baseline));
+                this.CloseLeg(snapshot, now);
             }
 
             this.baseline = null;
@@ -688,11 +689,37 @@ internal sealed class LootTrackerEngine : IDisposable
         }
 
         this.nextInventoryReadUtc = now.AddMilliseconds(500);
-        if (this.TrySnapshotInventory(out var snapshot))
+        if (!this.TrySnapshotInventory(out var snapshot))
         {
-            this.ObserveRecentPickups(snapshot, now);
-            this.liveLegDelta = Diff(snapshot, this.baseline);
+            return;
         }
+
+        if (this.snapshotPlayers != this.baselinePlayers)
+        {
+            // A co-op player joined or left: keep what was gained so far and start a new baseline,
+            // so their whole backpack is not counted as loot (or as loss).
+            MergeInto(this.current.Gained, this.liveLegDelta);
+            this.liveLegDelta.Clear();
+            this.baseline = snapshot;
+            this.baselinePlayers = this.snapshotPlayers;
+            this.previousInventory = new Dictionary<string, long>(snapshot, StringComparer.Ordinal);
+            return;
+        }
+
+        this.ObserveRecentPickups(snapshot, now);
+        this.liveLegDelta = Diff(snapshot, this.baseline);
+    }
+
+    private void CloseLeg(Dictionary<string, long> snapshot, DateTime now)
+    {
+        if (this.snapshotPlayers != this.baselinePlayers)
+        {
+            MergeInto(this.current!.Gained, this.liveLegDelta);
+            return;
+        }
+
+        this.ObserveRecentPickups(snapshot, now);
+        MergeInto(this.current!.Gained, Diff(snapshot, this.baseline!));
     }
 
     private void ScanKills()
@@ -1128,12 +1155,33 @@ internal sealed class LootTrackerEngine : IDisposable
 
         var serverData = Core.States.InGameStateObject.CurrentAreaInstance.ServerDataObject;
         if (serverData.Address == IntPtr.Zero ||
-            !this.TryReadStdVector(serverData.Address + this.settings.Offsets.ServerDataPlayerVector, out var playerFirst, out _))
+            !this.TryReadStdVector(serverData.Address + this.settings.Offsets.ServerDataPlayerVector, out var playerFirst, out var playerLast))
         {
             return false;
         }
 
-        IntPtr playerData = this.ReadPtr(playerFirst);
+        // One entry per player on this client: two in couch co-op, otherwise one.
+        long playerCount = Math.Clamp(((long)playerLast - (long)playerFirst) / IntPtr.Size, 1, 2);
+        var seen = new HashSet<long>();
+        this.snapshotPlayers = 0;
+        for (int player = 0; player < playerCount; player++)
+        {
+            IntPtr playerData = this.ReadPtr(playerFirst + (player * IntPtr.Size));
+            if (this.TryReadPlayerMainInventory(playerData, items, seen, strict))
+            {
+                this.snapshotPlayers++;
+            }
+            else if (player == 0)
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private bool TryReadPlayerMainInventory(IntPtr playerData, List<(string Key, int Count)> items, HashSet<long> seen, bool strict)
+    {
         if (playerData == IntPtr.Zero ||
             !this.TryReadStdVector(playerData + this.settings.Offsets.PlayerInventoriesVector, out var inventoryFirst, out var inventoryLast))
         {
@@ -1180,7 +1228,6 @@ internal sealed class LootTrackerEngine : IDisposable
             return !strict;
         }
 
-        var seen = new HashSet<long>();
         for (long i = 0; i < slotCount; i++)
         {
             IntPtr inventoryItem = this.ReadPtr(itemFirst + (int)(i * 8));
