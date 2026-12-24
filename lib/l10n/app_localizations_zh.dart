@@ -787,4 +787,52 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get finishSetup => '完成设置';
+
+  @override
+  String get party => '组队';
+
+  @override
+  String get partyCode => '组队码';
+
+  @override
+  String get partyName => '你的名字';
+
+  @override
+  String get createParty => '创建队伍';
+
+  @override
+  String get joinParty => '加入队伍';
+
+  @override
+  String get leaveParty => '退出队伍';
+
+  @override
+  String get partyMembers => '队员';
+
+  @override
+  String get partyTotalRevenue => '队伍总收益';
+
+  @override
+  String get partyRevenuePerHour => '队伍每小时收益';
+
+  @override
+  String get partyLoot => '队伍掉落';
+
+  @override
+  String get partyOffline => '离线';
+
+  @override
+  String get partyYou => '我';
+
+  @override
+  String get partyErrorNotFound => '组队码不存在';
+
+  @override
+  String get partyErrorFull => '队伍已满';
+
+  @override
+  String get partyErrorRateLimited => '操作太频繁，请一分钟后再试';
+
+  @override
+  String get partyErrorConnection => '无法连接组队服务器';
 }

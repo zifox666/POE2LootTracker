@@ -8,6 +8,7 @@ import '../dialogs.dart';
 import '../l10n/app_localizations.dart';
 import '../widgets/common.dart';
 import 'market_tab.dart';
+import 'party_tab.dart';
 import 'cost_settings_tab.dart';
 import 'settings_tab.dart';
 import 'stats_tab.dart';
@@ -42,6 +43,7 @@ class _MainShellState extends State<MainShell> {
     final l = AppLocalizations.of(context);
     final pages = [
       StatsTab(controller: widget.controller),
+      PartyTab(controller: widget.controller),
       MarketTab(controller: widget.controller),
       CostSettingsTab(controller: widget.controller),
       SettingsTab(
@@ -54,6 +56,7 @@ class _MainShellState extends State<MainShell> {
     ];
     final entries = [
       ('loot', l.lootStats),
+      ('party', l.party),
       ('market', l.marketPrices),
       ('currency_exalted', l.costSettings),
       ('settings', l.settings),

@@ -256,12 +256,14 @@ namespace GameHelper.RemoteObjects.States.InGameStateObjects
             var reader = Core.Process.Handle;
             var data = reader.ReadMemory<AreaInstanceOffsets>(this.Address);
 
-            if (hasAddressChanged)
+            // The instance can keep its address while its area is replaced, or be read before its area is set.
+            var areaHash = $"{data.CurrentAreaHash:X}";
+            if (hasAddressChanged || (data.CurrentAreaHash != 0 && areaHash != this.AreaHash))
             {
                 this.Cleanup(true);
                 this.TerrainMetadata = data.TerrainMetadata;
                 this.CurrentAreaLevel = data.CurrentAreaLevel;
-                this.AreaHash = $"{data.CurrentAreaHash:X}";
+                this.AreaHash = areaHash;
                 if (this.TryGetTerrainDimensions(out _, out _, out _, out _))
                 {
                     this.GridWalkableData = reader.ReadStdVector<byte>(

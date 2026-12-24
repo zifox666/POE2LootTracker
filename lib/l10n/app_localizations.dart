@@ -1597,6 +1597,102 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Finish setup'**
   String get finishSetup;
+
+  /// No description provided for @party.
+  ///
+  /// In en, this message translates to:
+  /// **'Party'**
+  String get party;
+
+  /// No description provided for @partyCode.
+  ///
+  /// In en, this message translates to:
+  /// **'Party code'**
+  String get partyCode;
+
+  /// No description provided for @partyName.
+  ///
+  /// In en, this message translates to:
+  /// **'Your name'**
+  String get partyName;
+
+  /// No description provided for @createParty.
+  ///
+  /// In en, this message translates to:
+  /// **'Create party'**
+  String get createParty;
+
+  /// No description provided for @joinParty.
+  ///
+  /// In en, this message translates to:
+  /// **'Join party'**
+  String get joinParty;
+
+  /// No description provided for @leaveParty.
+  ///
+  /// In en, this message translates to:
+  /// **'Leave party'**
+  String get leaveParty;
+
+  /// No description provided for @partyMembers.
+  ///
+  /// In en, this message translates to:
+  /// **'Members'**
+  String get partyMembers;
+
+  /// No description provided for @partyTotalRevenue.
+  ///
+  /// In en, this message translates to:
+  /// **'Party revenue'**
+  String get partyTotalRevenue;
+
+  /// No description provided for @partyRevenuePerHour.
+  ///
+  /// In en, this message translates to:
+  /// **'Party revenue per hour'**
+  String get partyRevenuePerHour;
+
+  /// No description provided for @partyLoot.
+  ///
+  /// In en, this message translates to:
+  /// **'Party loot'**
+  String get partyLoot;
+
+  /// No description provided for @partyOffline.
+  ///
+  /// In en, this message translates to:
+  /// **'Offline'**
+  String get partyOffline;
+
+  /// No description provided for @partyYou.
+  ///
+  /// In en, this message translates to:
+  /// **'You'**
+  String get partyYou;
+
+  /// No description provided for @partyErrorNotFound.
+  ///
+  /// In en, this message translates to:
+  /// **'No party with this code'**
+  String get partyErrorNotFound;
+
+  /// No description provided for @partyErrorFull.
+  ///
+  /// In en, this message translates to:
+  /// **'This party is full'**
+  String get partyErrorFull;
+
+  /// No description provided for @partyErrorRateLimited.
+  ///
+  /// In en, this message translates to:
+  /// **'Too many attempts, try again in a minute'**
+  String get partyErrorRateLimited;
+
+  /// No description provided for @partyErrorConnection.
+  ///
+  /// In en, this message translates to:
+  /// **'Cannot reach the party server'**
+  String get partyErrorConnection;
 }
 
 class _AppLocalizationsDelegate

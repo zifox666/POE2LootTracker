@@ -35,10 +35,12 @@ namespace LootTracker
         //   lineage-support-gems→LineageSupportGems  essences→Essences  soul-cores→SoulCores
         //   idols→Idols  runes→Runes  omens→Ritual  expedition→Expedition
         //   liquid-emotions→Delirium  breach-catalyst→Breach  verisium→Verisium
+        //   forgemarks-and-bloodmarks→Forgemarks
         private static readonly string[] ExchangeTypes =
         {
             "Currency", "Fragments", "Abyss", "UncutGems", "LineageSupportGems", "Essences",
             "SoulCores", "Idols", "Runes", "Ritual", "Expedition", "Delirium", "Breach", "Verisium",
+            "Forgemarks",
         };
 
         // stash/current/item/overview — individually-listed gear (uniques, tablets). lines[] carry
@@ -73,6 +75,7 @@ namespace LootTracker
             ["Delirium"] = "Liquid Emotions",
             ["Breach"] = "Breach Catalysts",
             ["Verisium"] = "Verisium",
+            ["Forgemarks"] = "Forgemarks & Bloodmarks",
             ["UniqueWeapons"] = "Unique Weapons",
             ["UniqueArmours"] = "Unique Armours",
             ["UniqueAccessories"] = "Unique Accessories",
@@ -238,6 +241,13 @@ namespace LootTracker
                     artNames[entry.Key] = entry.Name;
                     if (entry.IconUrl.Length > 0) artIcons[entry.Key] = entry.IconUrl;
                     if (entry.Category.Length > 0) artCategories[entry.Key] = entry.Category;
+                    // The snapshot stores a named art row once; restore its by-name lookup as well.
+                    string nameKey = Normalize(entry.Name);
+                    if (!byName.TryGetValue(nameKey, out double known) || entry.PriceEx > known)
+                    {
+                        byName[nameKey] = entry.PriceEx;
+                        if (entry.Category.Length > 0) nameCategories[nameKey] = entry.Category;
+                    }
                 }
             }
             lock (this.gate)
@@ -507,6 +517,8 @@ namespace LootTracker
                                     {
                                         aggregatedArt[k] = price;
                                         aggregatedArtCategories[k] = category;
+                                        // Items can share one icon; keep the name with its own price.
+                                        if (!string.IsNullOrEmpty(name)) aggregatedArtNames[k] = name;
                                     }
                                 }
                                 if (levelKeyById.TryGetValue(id!, out var levelKey))

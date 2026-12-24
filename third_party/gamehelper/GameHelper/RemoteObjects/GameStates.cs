@@ -21,6 +21,8 @@ namespace GameHelper.RemoteObjects
     {
         private readonly object gameStatesLock = new();
         private IntPtr currentStateAddress = IntPtr.Zero;
+        private long nextStateTableRetryMs;
+        private long nextUnknownStateLogMs;
         private GameStateTypes currentStateName = GameStateTypes.GameNotLoaded;
         private GameStateStaticOffset myStaticObj;
 
@@ -95,38 +97,83 @@ namespace GameHelper.RemoteObjects
             {
                 lock (this.gameStatesLock)
                 {
-                    this.myStaticObj = reader.ReadMemory<GameStateStaticOffset>(this.Address);
-                    var data = reader.ReadMemory<GameStateOffset>(this.myStaticObj.GameState);
-                    for (var i = 0; i < GameStateHelper.TOTAL_STATES; i++)
-                    {
-                        this.AllStates[data.States[i].X] = (GameStateTypes)i;
-                    }
-
-                    this.AreaLoading.Address = data.States[0].X;
-                    this.InGameStateObject.Address = data.States[4].X;
+                    this.ReloadStateTable(reader);
                 }
             }
             else
             {
                 // Caller (OnPerFrame) takes gameStatesLock around this call.
+                if (this.myStaticObj.GameState == IntPtr.Zero)
+                {
+                    // GameHelper attached while the game was still starting: the states did not exist yet.
+                    this.RetryStateTable(reader);
+                    return;
+                }
+
                 var data = reader.ReadMemory<GameStateOffset>(this.myStaticObj.GameState);
                 var cStateAddr = reader.ReadMemory<IntPtr>(data.CurrentStatePtr.Last - 0x10); // Get 2nd-last ptr.
                 if (cStateAddr != IntPtr.Zero && cStateAddr != this.currentStateAddress)
                 {
-                    this.currentStateAddress = cStateAddr;
-                    if (this.AllStates.TryGetValue(this.currentStateAddress, out var currentState))
+                    if (!this.AllStates.ContainsKey(cStateAddr) && this.RetryStateTable(reader))
                     {
+                        // The table read at attach time can predate the game creating its states.
+                        data = reader.ReadMemory<GameStateOffset>(this.myStaticObj.GameState);
+                        cStateAddr = reader.ReadMemory<IntPtr>(data.CurrentStatePtr.Last - 0x10);
+                    }
+
+                    if (this.AllStates.TryGetValue(cStateAddr, out var currentState))
+                    {
+                        this.currentStateAddress = cStateAddr;
                         this.GameCurrentState = currentState;
                     }
                     else
                     {
+                        // Not remembered, so the next frame retries (throttled) instead of sticking here.
+                        this.currentStateAddress = IntPtr.Zero;
                         this.GameCurrentState = GameStateTypes.GameNotLoaded;
-                        Console.WriteLine(
-                            $"[GameStates] Current state 0x{this.currentStateAddress.ToInt64():X} " +
-                            "is absent from the configured state table; GameStateOffset may have shifted.");
+                        if (Environment.TickCount64 >= this.nextUnknownStateLogMs)
+                        {
+                            this.nextUnknownStateLogMs = Environment.TickCount64 + 10000;
+                            Console.WriteLine(
+                                $"[GameStates] Current state 0x{cStateAddr.ToInt64():X} " +
+                                "is absent from the configured state table; GameStateOffset may have shifted.");
+                        }
                     }
                 }
             }
+        }
+
+        /// <summary>Re-reads the state table at most once a second. True when it was re-read.</summary>
+        private bool RetryStateTable(SafeMemoryHandle reader)
+        {
+            var now = Environment.TickCount64;
+            if (now < this.nextStateTableRetryMs)
+            {
+                return false;
+            }
+
+            this.nextStateTableRetryMs = now + 1000;
+            this.ReloadStateTable(reader);
+            return true;
+        }
+
+        private void ReloadStateTable(SafeMemoryHandle reader)
+        {
+            this.myStaticObj = reader.ReadMemory<GameStateStaticOffset>(this.Address);
+            if (this.myStaticObj.GameState == IntPtr.Zero)
+            {
+                return;
+            }
+
+            var data = reader.ReadMemory<GameStateOffset>(this.myStaticObj.GameState);
+            this.AllStates.Clear();
+            for (var i = 0; i < GameStateHelper.TOTAL_STATES; i++)
+            {
+                this.AllStates[data.States[i].X] = (GameStateTypes)i;
+            }
+
+            this.AreaLoading.Address = data.States[0].X;
+            this.InGameStateObject.Address = data.States[4].X;
         }
 
         /// <inheritdoc />

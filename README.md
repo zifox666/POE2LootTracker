@@ -9,6 +9,7 @@ POE2 LootTracker 是面向 Windows 的《Path of Exile 2》掉落、地图、击
 - `lib/`：Flutter 桌面界面、应用状态和自动更新。
 - `tracker_host/`：.NET 10 追踪进程。
 - `tracker_host_tests/`：追踪进程测试。
+- `server/party/`：组队掉落统计服务端（Go），部署方式见其中的 `README.md`。
 - `third_party/`：带许可证信息的上游源码与数据。
 - `windows/`：Windows Runner 与组合构建规则。
 - `tool/version.dart`：项目版本同步与发布标签校验。
@@ -31,6 +32,7 @@ flutter run -d windows
 flutter analyze
 flutter test
 dotnet test tracker_host_tests/TrackerHost.Tests.csproj -c Release
+go -C server/party test ./...
 ```
 
 正式构建产物位于 `build\windows\x64\runner\Release`。该目录已经包含 Flutter 应用、`tracker_host` 自包含运行时、许可证和运行所需资源，发布时必须整体打包。
@@ -41,6 +43,8 @@ dotnet test tracker_host_tests/TrackerHost.Tests.csproj -c Release
 .\tool\update_item_base_names.ps1
 .\tool\update_item_base_names.ps1 -Check
 ```
+
+同一脚本还会更新 `metaArt.json`（物品内部名 → 图标名，用于匹配价格），来源是同级目录 `..\gamehelper` 的 LootTracker 插件与 RePoE。
 
 名称更新脚本需要 PowerShell 7，并合并 RePoE、编年史简中词典、国服官方交易静态数据及本地人工修正；应用运行时不联网。
 

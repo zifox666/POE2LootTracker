@@ -13,7 +13,7 @@ import 'package:poe2_loot_tracker/screens/settings_tab.dart';
 import 'package:poe2_loot_tracker/update_service.dart';
 
 void main() {
-  testWidgets('shows all four localized product tabs', (tester) async {
+  testWidgets('shows all localized product tabs', (tester) async {
     final controller = AppController(startHost: false);
     final theme = buildForuiTheme(true);
     await tester.pumpWidget(
@@ -43,6 +43,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('掉落统计'), findsWidgets);
+    expect(find.text('组队'), findsOneWidget);
     expect(find.text('市场价格'), findsOneWidget);
     expect(find.text('成本设置'), findsOneWidget);
     expect(find.text('设置'), findsWidgets);

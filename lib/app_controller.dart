@@ -6,6 +6,8 @@ import 'package:flutter/foundation.dart';
 import 'app_version.dart';
 import 'host_client.dart';
 import 'models.dart';
+import 'party_controller.dart';
+import 'party_service.dart';
 import 'qiandao_price_service.dart';
 import 'steam_stats_service.dart';
 import 'update_service.dart';
@@ -27,11 +29,17 @@ class AppController extends ChangeNotifier {
     UpdateService? updateService,
     QiandaoPriceService? qiandaoPriceService,
     SteamStatsService? steamStatsService,
+    PartyService? partyService,
     this.startHost = true,
   }) : host = host ?? HostClient(),
        updateService = updateService ?? UpdateService(),
        qiandaoPriceService = qiandaoPriceService ?? QiandaoPriceService(),
-       steamStatsService = steamStatsService ?? SteamStatsService();
+       steamStatsService = steamStatsService ?? SteamStatsService() {
+    party = PartyController(this, service: partyService)
+      ..addListener(notifyListeners);
+  }
+
+  late final PartyController party;
   final HostClient host;
   final UpdateService updateService;
   final QiandaoPriceService qiandaoPriceService;
@@ -162,6 +170,7 @@ class AppController extends ChangeNotifier {
     unawaited(checkForUpdates(silent: true));
     unawaited(refreshOnlinePlayers());
     unawaited(refreshQiandaoPrice());
+    party.resume();
     _onlinePlayersTimer ??= Timer.periodic(
       const Duration(minutes: 5),
       (_) => unawaited(refreshOnlinePlayers()),
@@ -330,11 +339,13 @@ class AppController extends ChangeNotifier {
       'itemKey': itemKey,
       'priceEx': priceEx,
     });
+    await party.refreshLoot();
     await refreshMarket();
   }
 
   Future<void> clearManualPrice(String itemKey) async {
     await host.request('clearManualPrice', {'itemKey': itemKey});
+    await party.refreshLoot();
     await refreshMarket();
   }
 
@@ -578,6 +589,7 @@ class AppController extends ChangeNotifier {
     _events?.cancel();
     _onlinePlayersTimer?.cancel();
     _qiandaoPriceTimer?.cancel();
+    party.dispose();
     if (startHost) unawaited(host.dispose());
     updateService.close();
     steamStatsService.close();
@@ -624,6 +636,9 @@ const defaultSettings = <String, dynamic>{
   'rmbPriceSource': 'default',
   'customRmbPriceUrl': '',
   'customRmbPriceApiKey': '',
+  'partyName': '',
+  'partyCode': '',
+  'partyKey': '',
   // "" asks on every close, "exit" quits, "overlay" keeps tracking in the small window.
   'closeAction': '',
 };

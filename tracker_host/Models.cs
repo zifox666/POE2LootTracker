@@ -37,6 +37,8 @@ internal sealed class CostPreset
 
 internal sealed record LootLine(string Key, string Name, long Count, double UnitEx, double TotalEx, bool Priced, string IconUrl);
 
+internal sealed record ItemCount(string Key, long Count);
+
 internal sealed record RecentPickupLine(
     string Key,
     string Name,

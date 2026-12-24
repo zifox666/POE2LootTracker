@@ -5,13 +5,13 @@
 // file disagrees with pubspec.yaml.
 
 /// The semantic version, `1.2.3`. Release tags and update comparisons use exactly this.
-const String appVersion = '1.2.2';
+const String appVersion = '1.3.0';
 
 /// The canonical project version for display and diagnostics.
-const String appVersionFull = '1.2.2';
+const String appVersionFull = '1.3.0';
 
 /// The git tag a release of this version must carry, `v1.2.3`.
-const String appVersionTag = 'v1.2.2';
+const String appVersionTag = 'v1.3.0';
 
 /// [appVersion] split into comparable numbers.
-const List<int> appVersionParts = <int>[1, 2, 2];
+const List<int> appVersionParts = <int>[1, 3, 0];

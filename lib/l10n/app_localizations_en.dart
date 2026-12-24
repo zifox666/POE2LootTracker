@@ -803,4 +803,53 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get finishSetup => 'Finish setup';
+
+  @override
+  String get party => 'Party';
+
+  @override
+  String get partyCode => 'Party code';
+
+  @override
+  String get partyName => 'Your name';
+
+  @override
+  String get createParty => 'Create party';
+
+  @override
+  String get joinParty => 'Join party';
+
+  @override
+  String get leaveParty => 'Leave party';
+
+  @override
+  String get partyMembers => 'Members';
+
+  @override
+  String get partyTotalRevenue => 'Party revenue';
+
+  @override
+  String get partyRevenuePerHour => 'Party revenue per hour';
+
+  @override
+  String get partyLoot => 'Party loot';
+
+  @override
+  String get partyOffline => 'Offline';
+
+  @override
+  String get partyYou => 'You';
+
+  @override
+  String get partyErrorNotFound => 'No party with this code';
+
+  @override
+  String get partyErrorFull => 'This party is full';
+
+  @override
+  String get partyErrorRateLimited =>
+      'Too many attempts, try again in a minute';
+
+  @override
+  String get partyErrorConnection => 'Cannot reach the party server';
 }

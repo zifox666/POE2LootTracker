@@ -7,6 +7,7 @@ namespace GameHelper
     using System;
     using System.Collections.Generic;
     using System.Diagnostics;
+    using System.Linq;
     using System.Runtime.InteropServices;
     using Coroutine;
     using CoroutineEvents;
@@ -166,44 +167,82 @@ namespace GameHelper
             while (true)
             {
                 yield return new Wait(2d);
+                if (this.TryFindAndOpen())
+                {
+                    break;
+                }
+            }
+        }
 
+        /// <summary>
+        ///     One search for the game. Must not throw: an exception ends the calling co-routine, and
+        ///     the game would then never be found again.
+        /// </summary>
+        private bool TryFindAndOpen()
+        {
+            try
+            {
                 // If the user already picked an instance via the popup,
                 // Information is already set; just open it.
                 if (this.userPickedProcess)
                 {
                     this.userPickedProcess = false;
-                    if (this.Open())
-                    {
-                        break;
-                    }
-
-                    continue;
+                    return this.Open();
                 }
 
                 this.processesInfo.Clear();
                 foreach (var process in Process.GetProcesses())
                 {
-                    if (GameProcessDetails.ProcessName.TryGetValue(process.ProcessName, out var windowTitle))
+                    if (IsGame(process))
                     {
-                        if (process.MainWindowTitle.ToLower() == windowTitle)
-                        {
-                            this.processesInfo.Add(process);
-                        }
+                        this.processesInfo.Add(process);
+                    }
+                    else
+                    {
+                        process.Dispose();
                     }
                 }
 
-                if (this.processesInfo.Count == 1)
+                if (this.processesInfo.Count == 0)
                 {
-                    this.Information = this.processesInfo[0];
-                    if (this.Open())
-                    {
-                        break;
-                    }
+                    return false;
                 }
-                else if (this.processesInfo.Count > 1)
-                {
-                    this.ShowSelectGameMenu();
-                }
+
+                // There is no selection popup in the headless tracker host. While the game restarts, the
+                // old client can still be closing, so the newest one is the one to follow.
+                this.Information = this.processesInfo.OrderByDescending(StartTime).First();
+                return this.Open();
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"[GameProcess.FindAndOpen] {ex.Message}");
+                return false;
+            }
+        }
+
+        private static bool IsGame(Process process)
+        {
+            try
+            {
+                return GameProcessDetails.ProcessName.TryGetValue(process.ProcessName, out var windowTitle) &&
+                    process.MainWindowTitle.ToLower() == windowTitle;
+            }
+            catch (Exception)
+            {
+                // The process exited while it was being inspected.
+                return false;
+            }
+        }
+
+        private static DateTime StartTime(Process process)
+        {
+            try
+            {
+                return process.StartTime;
+            }
+            catch (Exception)
+            {
+                return DateTime.MinValue;
             }
         }
 
@@ -281,6 +320,7 @@ namespace GameHelper
                     if (this.Information == null ||
                         this.Information.HasExited ||
                         this.Information.MainWindowHandle.ToInt64() <= 0x00 ||
+                        !IsWindow(this.Information.MainWindowHandle) ||
                         this.closeForcefully)
                     {
                         shouldClose = true;
@@ -323,20 +363,33 @@ namespace GameHelper
             while (true)
             {
                 yield return new Wait(GameHelperEvents.OnOpened);
-                var baseAddress = this.Address;
-                if (baseAddress == IntPtr.Zero)
+
+                // The window can appear before the client is ready to be scanned. Keep trying, also
+                // across a restart that happens meanwhile, instead of staying attached without addresses.
+                var retryDelay = 2d;
+                while (!this.TryFindStaticAddresses())
                 {
-                    continue;
+                    yield return new Wait(retryDelay);
+                    // Back off only while a client is running that cannot be scanned.
+                    retryDelay = this.Pid == 0 ? 2d : Math.Min(retryDelay * 2, 30d);
                 }
 
-                var mainModule = this.Information.MainModule;
+                CoroutineHandler.RaiseEvent(this.OnStaticAddressFound);
+            }
+        }
+
+        private bool TryFindStaticAddresses()
+        {
+            try
+            {
+                var baseAddress = this.Address;
+                var mainModule = baseAddress == IntPtr.Zero ? null : this.Information.MainModule;
                 if (mainModule == null)
                 {
-                    continue;
+                    return false;
                 }
 
-                var procSize = mainModule.ModuleMemorySize;
-                var patternsInfo = PatternFinder.Find(this.Handle, baseAddress, procSize);
+                var patternsInfo = PatternFinder.Find(this.Handle, baseAddress, mainModule.ModuleMemorySize);
                 foreach (var patternInfo in patternsInfo)
                 {
                     var offsetDataValue = this.Handle.ReadMemory<int>(baseAddress + patternInfo.Value);
@@ -344,7 +397,12 @@ namespace GameHelper
                     this.StaticAddresses[patternInfo.Key] = address;
                 }
 
-                CoroutineHandler.RaiseEvent(this.OnStaticAddressFound);
+                return true;
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"[GameProcess.FindStaticAddresses] {ex.Message}");
+                return false;
             }
         }
 
@@ -395,6 +453,8 @@ namespace GameHelper
         }
 
         [DllImport("user32.dll")] private static extern IntPtr GetForegroundWindow();
+
+        [DllImport("user32.dll")] private static extern bool IsWindow(IntPtr hWnd);
 
         [DllImport("user32.dll")] private static extern bool GetClientRect(IntPtr hWnd, out RECT lpRect);
 

@@ -273,6 +273,33 @@ internal sealed class LootTrackerEngine : IDisposable
             this.characterLeague);
     }
 
+    /// Everything gained and spent in this session as bare keys and counts, which is what a party
+    /// member shares: names and prices are filled in by whoever displays them.
+    public IReadOnlyList<ItemCount> GetSessionItems()
+    {
+        var total = new Dictionary<string, long>(StringComparer.Ordinal);
+        foreach (var run in this.runs)
+        {
+            MergeInto(total, ReferenceEquals(run, this.current) ? this.CurrentGainedLive() : run.Gained);
+        }
+
+        return total.OrderBy(entry => entry.Key, StringComparer.Ordinal)
+            .Select(entry => new ItemCount(entry.Key, entry.Value))
+            .ToList();
+    }
+
+    /// Names and prices a list of items with this client's language, league and manual prices.
+    public IReadOnlyList<LootLine> DescribeItems(IEnumerable<ItemCount> items)
+    {
+        var total = new Dictionary<string, long>(StringComparer.Ordinal);
+        foreach (var item in items)
+        {
+            total[item.Key] = total.GetValueOrDefault(item.Key) + item.Count;
+        }
+
+        return this.BuildLoot(total);
+    }
+
     public void ResetSession()
     {
         if (this.current != null && this.baseline != null)
@@ -629,6 +656,9 @@ internal sealed class LootTrackerEngine : IDisposable
             }
         }
 
+        // Windows may give the restarted game the same process id; a kept handle would then still
+        // point at the process that is gone.
+        this.ResetHandle();
         this.onMap = false;
         this.lastZoneHash = string.Empty;
         this.safeZoneEnteredUtc = null;
@@ -1009,6 +1039,11 @@ internal sealed class LootTrackerEngine : IDisposable
         string art = this.PriceKey(path);
         string variant = art + RarityVariant(rarity);
         bool priced = this.priceCache.TryGetPriceByArtId(variant, out unit) && unit > 0;
+        if (!priced && rarity == 0 && this.baseItemNamesByPath.TryGetValue(path, out var englishName))
+        {
+            // The name is exact where several items share one icon (Ancient Runes, uncut gems).
+            priced = this.priceCache.TryGetExaltedPrice(englishName, out unit) && unit > 0;
+        }
         if (!priced)
         {
             priced = this.priceCache.TryGetPriceByArtId(art, out unit) && unit > 0;

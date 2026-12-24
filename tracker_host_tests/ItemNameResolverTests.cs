@@ -132,7 +132,10 @@ public sealed class ItemNameResolverTests
     [Fact]
     public void BundledChineseNamesCoverMostReleasedBasePaths()
     {
-        var baseNames = LoadBundledBaseNames();
+        // [DNT] marks internal items players never see; nobody translates those.
+        var baseNames = LoadBundledBaseNames()
+            .Where(entry => !entry.Value.StartsWith("[DNT", StringComparison.Ordinal))
+            .ToDictionary(entry => entry.Key, entry => entry.Value);
         var translations = LoadBundledTranslations();
         int covered = baseNames.Values.Count(translations.ContainsKey);
 

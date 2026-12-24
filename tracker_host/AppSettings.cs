@@ -47,6 +47,12 @@ internal sealed class AppSettings
     public string CustomRmbPriceUrl { get; set; } = string.Empty;
     public string CustomRmbPriceApiKey { get; set; } = string.Empty;
 
+    /// Party membership, consumed only by the Flutter shell. PartyKey is this installation's secret
+    /// towards the party server; a non-empty PartyCode is rejoined on the next launch.
+    public string PartyName { get; set; } = string.Empty;
+    public string PartyCode { get; set; } = string.Empty;
+    public string PartyKey { get; set; } = string.Empty;
+
     public List<CostPreset> CostPresets { get; set; } = CreateDefaultCostPresets();
 
     /// Marks the one-time migration that adds the built-in editable map groups. Once set, deleting
@@ -137,6 +143,9 @@ internal sealed class AppSettings
         RmbPriceSource = value.RmbPriceSource;
         CustomRmbPriceUrl = value.CustomRmbPriceUrl;
         CustomRmbPriceApiKey = value.CustomRmbPriceApiKey;
+        PartyName = value.PartyName ?? string.Empty;
+        PartyCode = value.PartyCode ?? string.Empty;
+        PartyKey = value.PartyKey ?? string.Empty;
         CostPresets = (value.CostPresets ?? new()).Select(CopyCostPreset).ToList();
         CostPresetDefaultsInitialized = value.CostPresetDefaultsInitialized;
         SelectedCostPresetId = value.SelectedCostPresetId;
@@ -176,6 +185,9 @@ internal sealed class AppSettings
         RmbPriceSource = value.RmbPriceSource;
         CustomRmbPriceUrl = value.CustomRmbPriceUrl;
         CustomRmbPriceApiKey = value.CustomRmbPriceApiKey;
+        PartyName = value.PartyName ?? string.Empty;
+        PartyCode = value.PartyCode ?? string.Empty;
+        PartyKey = value.PartyKey ?? string.Empty;
         NormalizeUiOnly();
     }
 

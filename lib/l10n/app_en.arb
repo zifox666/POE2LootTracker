@@ -268,5 +268,21 @@
   "welcomeOverlayTitle": "Set up the overlay",
   "welcomeOverlayHint": "Choose a layout, then adjust the live preview while the main window stays open.",
   "welcomeOverlayDragHint": "Drag the visible overlay to where you want it. Turn off click through if you need to move it again.",
-  "finishSetup": "Finish setup"
+  "finishSetup": "Finish setup",
+  "party": "Party",
+  "partyCode": "Party code",
+  "partyName": "Your name",
+  "createParty": "Create party",
+  "joinParty": "Join party",
+  "leaveParty": "Leave party",
+  "partyMembers": "Members",
+  "partyTotalRevenue": "Party revenue",
+  "partyRevenuePerHour": "Party revenue per hour",
+  "partyLoot": "Party loot",
+  "partyOffline": "Offline",
+  "partyYou": "You",
+  "partyErrorNotFound": "No party with this code",
+  "partyErrorFull": "This party is full",
+  "partyErrorRateLimited": "Too many attempts, try again in a minute",
+  "partyErrorConnection": "Cannot reach the party server"
 }
