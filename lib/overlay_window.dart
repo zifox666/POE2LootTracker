@@ -782,6 +782,7 @@ class _FloatingOverlayState extends State<FloatingOverlay> {
                     ? s.currentCostPresetId
                     : widget.app.selectedCostPresetId,
                 compact: true,
+                fixedCost: CostPresetSelector.partyCost(l, s),
                 onChanged: (id) => _invokeOwnerSafely(
                   widget.owner,
                   'selectCostPreset',

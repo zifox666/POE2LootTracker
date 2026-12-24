@@ -635,9 +635,18 @@ class _PickupToast extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final pickup = entry;
+    final item = pickup == null
+        ? ''
+        : pickup.count > 1
+        ? '${pickup.name} ×${pickup.count}'
+        : pickup.name;
     final displayLabel =
         label ??
-        (pickup!.count > 1 ? '${pickup.name} ×${pickup.count}' : pickup.name);
+        (pickup!.player.isEmpty
+            ? item
+            : AppLocalizations.of(
+                context,
+              ).partyMemberPickedUp(pickup.player, item));
     final formattedAmount = pickup != null && pickup.priced
         ? formatAmount(pickup.totalEx, divineRate)
         : null;
@@ -706,7 +715,7 @@ class _PickupToast extends StatelessWidget {
 }
 
 String _pickupId(RecentPickupEntry pickup) =>
-    '${pickup.key}|${pickup.count}|${pickup.pickedUpUtc?.toIso8601String()}';
+    '${pickup.player}|${pickup.key}|${pickup.count}|${pickup.pickedUpUtc?.toIso8601String()}';
 
 double pickupToastOpacity(
   DateTime shownUtc,

@@ -119,10 +119,13 @@ class CostPresetSelector extends StatelessWidget {
     required this.presets,
     required this.selectedId,
     required this.onChanged,
+    this.fixedCost,
     this.compact = false,
     super.key,
   });
 
+  /// Shown instead of a choice when the cost is not this client's to choose.
+  final String? fixedCost;
   final List<CostPreset> presets;
   final String selectedId;
   final ValueChanged<String?> onChanged;
@@ -155,7 +158,7 @@ class CostPresetSelector extends StatelessWidget {
             ),
             child: DropdownButtonHideUnderline(
               child: DropdownButton<String>(
-                value: value,
+                value: fixedCost == null ? value : null,
                 isExpanded: true,
                 dropdownColor: context.colors.card,
                 icon: const AppSvg('chevron_down', size: 14),
@@ -176,13 +179,29 @@ class CostPresetSelector extends StatelessWidget {
                     ),
                   ),
                 ],
-                onChanged: onChanged,
+                onChanged: fixedCost == null ? onChanged : null,
+                disabledHint: fixedCost == null
+                    ? null
+                    : Text(
+                        fixedCost!,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
               ),
             ),
           ),
         ),
       ],
     );
+  }
+
+  /// The [fixedCost] for a map that is charged with the party host's cost.
+  static String? partyCost(AppLocalizations l, TrackerSnapshot snapshot) {
+    if (!snapshot.costFromParty) return null;
+    final name = snapshot.currentCostName.isEmpty
+        ? l.noCostPreset
+        : '${snapshot.currentCostName} · ${formatNumber(snapshot.currentCostEx)} E';
+    return '${l.partyHost} · $name';
   }
 }
 

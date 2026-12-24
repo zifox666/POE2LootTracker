@@ -795,9 +795,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get partyCode => '组队码';
 
   @override
-  String get partyName => '你的名字';
-
-  @override
   String get createParty => '创建队伍';
 
   @override
@@ -807,19 +804,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get leaveParty => '退出队伍';
 
   @override
-  String get partyMembers => '队员';
+  String get partyHost => '房主';
 
   @override
-  String get partyTotalRevenue => '队伍总收益';
-
-  @override
-  String get partyRevenuePerHour => '队伍每小时收益';
-
-  @override
-  String get partyLoot => '队伍掉落';
-
-  @override
-  String get partyOffline => '离线';
+  String partyMemberPickedUp(String player, String item) {
+    return '$player 拾取了 $item';
+  }
 
   @override
   String get partyYou => '我';

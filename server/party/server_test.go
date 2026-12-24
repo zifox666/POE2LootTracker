@@ -1,100 +1,178 @@
 package main
 
 import (
-	"bytes"
+	"context"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"testing"
 	"time"
+
+	"github.com/coder/websocket"
 )
 
 const alice, bob = "alice-secret-key-0001", "bob-secret-key-000002"
 
-func call(t *testing.T, s *server, path string, request syncRequest) (int, syncResponse) {
-	t.Helper()
-	body, _ := json.Marshal(request)
-	recorder := httptest.NewRecorder()
-	s.handler().ServeHTTP(recorder, httptest.NewRequest(http.MethodPost, path, bytes.NewReader(body)))
-	var response syncResponse
-	_ = json.Unmarshal(recorder.Body.Bytes(), &response)
-	return recorder.Code, response
+type reply struct {
+	partyView
+	Error string `json:"error"`
 }
 
-func TestMembersShareSummariesAndItems(t *testing.T) {
-	s := newServer()
-	status, created := call(t, s, "/v1/parties", syncRequest{Key: alice, Name: "Alice", ItemsRev: "1", Items: &[]item{{"orb", 3}}})
-	if status != 200 || !validCode(created.Code) || created.NeedItems {
-		t.Fatalf("create: %d %+v", status, created)
+func dial(t *testing.T, url string, first clientMessage) *websocket.Conn {
+	t.Helper()
+	socket, _, err := websocket.Dial(context.Background(), url+"/v2/party", nil)
+	if err != nil {
+		t.Fatal(err)
 	}
-	path := "/v1/parties/" + created.Code + "/sync"
-	_, joined := call(t, s, path, syncRequest{Key: bob, Name: "Bob", Summary: summary{TotalProfitEx: 12.5}, ItemsRev: "7"})
-	if len(joined.Members) != 2 || joined.Members[0].Name != "Alice" || (*joined.Members[0].Items)[0].Count != 3 {
+	t.Cleanup(func() { socket.CloseNow() })
+	write(t, socket, first)
+	return socket
+}
+
+func write(t *testing.T, socket *websocket.Conn, message clientMessage) {
+	t.Helper()
+	if err := send(context.Background(), socket, message); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// next returns the first message that satisfies the condition.
+func next(t *testing.T, socket *websocket.Conn, accept func(reply) bool) reply {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+	for {
+		_, data, err := socket.Read(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var value reply
+		_ = json.Unmarshal(data, &value)
+		if accept(value) {
+			return value
+		}
+	}
+}
+
+func start(t *testing.T) (*server, string) {
+	s := newServer()
+	web := httptest.NewServer(s.handler())
+	t.Cleanup(web.Close)
+	return s, web.URL
+}
+
+func members(count int) func(reply) bool {
+	return func(r reply) bool { return len(r.Members) == count }
+}
+
+func TestUpdatesArePushedAndItemsSentOnce(t *testing.T) {
+	_, url := start(t)
+	orb := &[]item{{"orb", 3}}
+	a := dial(t, url, clientMessage{Op: "create", Key: alice, Name: "Alice", Runs: []run{{ID: "m1", Hash: "H", ItemsRev: "1", Items: orb}}})
+	created := next(t, a, members(1))
+	if !validCode(created.Code) || !created.Members[0].Host {
+		t.Fatalf("create: %+v", created)
+	}
+	b := dial(t, url, clientMessage{Op: "join", Code: created.Code, Key: bob, Name: "Bob"})
+	joined := next(t, b, members(2))
+	if joined.Members[1].Host || (*joined.Members[0].Runs[0].Items)[0].Count != 3 {
 		t.Fatalf("join: %+v", joined)
 	}
-	if !joined.NeedItems {
-		t.Fatal("the server has to ask for a revision it never received")
+	next(t, a, members(2))
+
+	write(t, a, clientMessage{Op: "state", Name: "Alice", Runs: []run{{ID: "m1", Hash: "H", ItemsRev: "1", Kills: [4]int{7}}}, Pickups: []pickup{{1, "H", "orb", 1}}})
+	pushed := next(t, b, func(r reply) bool { return len(r.Members[0].Pickups) == 1 })
+	if pushed.Members[0].Runs[0].Kills[0] != 7 || pushed.Members[0].Runs[0].Items != nil {
+		t.Fatalf("push: %+v", pushed)
 	}
-	_, known := call(t, s, path, syncRequest{Key: alice, Name: "Alice", ItemsRev: "1", Known: map[string]string{created.Self: "1"}})
-	if known.Members[0].Items != nil || known.Members[1].Summary.TotalProfitEx != 12.5 {
-		t.Fatalf("known items were sent again, or the summary is missing: %+v", known)
+
+	// The host goes offline but stays the host; leaving hands the role over.
+	a.CloseNow()
+	next(t, b, func(r reply) bool { return !r.Members[0].Online && r.Members[0].Host })
+	a = dial(t, url, clientMessage{Op: "join", Code: created.Code, Key: alice, Rejoin: true, Host: true})
+	next(t, b, func(r reply) bool { return r.Members[0].Online })
+	write(t, a, clientMessage{Op: "leave"})
+	left := next(t, b, members(1))
+	if !left.Members[0].Host {
+		t.Fatalf("leave: %+v", left)
 	}
 }
 
-func TestUnknownPartyLeaveAndRejoin(t *testing.T) {
-	s := newServer()
-	if status, _ := call(t, s, "/v1/parties/ABCDEF/sync", syncRequest{Key: alice}); status != 404 {
-		t.Fatalf("unknown code: %d", status)
+func TestRejoinRecreatesThePartyWithItsHost(t *testing.T) {
+	_, url := start(t)
+	failed := next(t, dial(t, url, clientMessage{Op: "join", Code: "ABCDEF", Key: alice}), func(reply) bool { return true })
+	if failed.Error != string(errNotFound) {
+		t.Fatalf("unknown code: %+v", failed)
 	}
-	if status, r := call(t, s, "/v1/parties/abcdef/sync", syncRequest{Key: alice, Rejoin: true}); status != 200 || r.Code != "ABCDEF" {
-		t.Fatalf("rejoin: %d %+v", status, r)
+	b := dial(t, url, clientMessage{Op: "join", Code: "abcdef", Key: bob, Name: "Bob", Rejoin: true})
+	if r := next(t, b, members(1)); r.Code != "ABCDEF" {
+		t.Fatalf("rejoin: %+v", r)
 	}
-	call(t, s, "/v1/parties/ABCDEF/leave", syncRequest{Key: alice})
-	if len(s.parties) != 0 {
-		t.Fatal("an empty party must be removed")
+	dial(t, url, clientMessage{Op: "join", Code: "ABCDEF", Key: alice, Name: "Alice", Rejoin: true, Host: true})
+	if r := next(t, b, members(2)); r.Members[0].Name != "Alice" || !r.Members[0].Host {
+		t.Fatalf("host: %+v", r)
 	}
 }
 
-func TestPartyLimitOfflineAndExpiry(t *testing.T) {
-	s := newServer()
-	now := time.Now()
-	s.now = func() time.Time { return now }
-	_, created := call(t, s, "/v1/parties", syncRequest{Key: alice})
-	path := "/v1/parties/" + created.Code + "/sync"
+func TestPartyLimitAndExpiry(t *testing.T) {
+	s, url := start(t)
+	first := dial(t, url, clientMessage{Op: "create", Key: alice})
+	code := next(t, first, members(1)).Code
+	sockets := []*websocket.Conn{first}
 	for i := 1; i < maxMembers; i++ {
-		call(t, s, path, syncRequest{Key: bob + string(rune('a'+i))})
+		socket := dial(t, url, clientMessage{Op: "join", Code: code, Key: bob + string(rune('a'+i))})
+		next(t, socket, members(i+1))
+		sockets = append(sockets, socket)
 	}
-	if status, _ := call(t, s, path, syncRequest{Key: "one-too-many-member"}); status != 409 {
-		t.Fatalf("full party: %d", status)
+	full := next(t, dial(t, url, clientMessage{Op: "join", Code: code, Key: "one-too-many-member"}), func(reply) bool { return true })
+	if full.Error != string(errFull) {
+		t.Fatalf("full party: %+v", full)
 	}
-	now = now.Add(offlineAfter)
-	if _, r := call(t, s, path, syncRequest{Key: alice}); !r.Members[0].Online || r.Members[1].Online {
-		t.Fatalf("online state: %+v", r)
+	for _, socket := range sockets[1:] {
+		socket.CloseNow()
 	}
-	now = now.Add(memberTimeout + time.Second)
+	next(t, first, func(r reply) bool {
+		online := 0
+		for _, m := range r.Members {
+			if m.Online {
+				online++
+			}
+		}
+		return online == 1
+	})
+	s.mu.Lock()
+	s.now = func() time.Time { return time.Now().Add(memberTimeout + time.Minute) }
+	s.mu.Unlock()
 	s.cleanup()
-	if len(s.parties) != 0 {
-		t.Fatal("an abandoned party must expire")
-	}
+	next(t, first, members(1))
 }
 
 func TestGuessingCodesIsLimited(t *testing.T) {
-	s := newServer()
-	for range missesPerMinute {
-		call(t, s, "/v1/parties/ABCDEF/sync", syncRequest{Key: alice})
+	_, url := start(t)
+	var last reply
+	for range missesPerMinute + 1 {
+		last = next(t, dial(t, url, clientMessage{Op: "join", Code: "ABCDEF", Key: alice}), func(reply) bool { return true })
 	}
-	if status, _ := call(t, s, "/v1/parties/ABCDEF/sync", syncRequest{Key: alice}); status != 429 {
-		t.Fatalf("guessing: %d", status)
+	if last.Error != string(errRateLimited) {
+		t.Fatalf("guessing: %+v", last)
 	}
 }
 
-func TestInvalidRequestsAreRejected(t *testing.T) {
-	s := newServer()
+func TestInvalidMessagesAreRejected(t *testing.T) {
 	many := make([]item, maxItems+1)
-	for _, request := range []syncRequest{{Key: "short"}, {Key: alice, Items: &many}, {Key: alice, Items: &[]item{{"", 1}}}} {
-		if status, _ := call(t, s, "/v1/parties", request); status != 400 {
-			t.Fatalf("accepted %+v: %d", request.Key, status)
+	for _, message := range []clientMessage{
+		{Runs: []run{{ID: "m", Items: &many}}},
+		{Runs: []run{{ID: "m", Items: &[]item{{"", 1}}}}},
+		{Runs: make([]run, maxRuns+1)},
+		{Pickups: make([]pickup, maxPickups+1)},
+	} {
+		if message.valid() {
+			t.Fatalf("accepted %d runs, %d pickups", len(message.Runs), len(message.Pickups))
 		}
+	}
+	_, url := start(t)
+	if r := next(t, dial(t, url, clientMessage{Op: "create", Key: "short"}), func(reply) bool { return true }); r.Error != string(errBadRequest) {
+		t.Fatalf("short key: %+v", r)
 	}
 }
 

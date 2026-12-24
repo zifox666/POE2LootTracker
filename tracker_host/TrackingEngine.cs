@@ -11,7 +11,7 @@ using LootTracker;
 
 namespace LootTracker.App;
 
-internal sealed class LootTrackerEngine : IDisposable
+internal sealed partial class LootTrackerEngine : IDisposable
 {
     internal enum AutomaticTrackingAction
     {
@@ -171,6 +171,7 @@ internal sealed class LootTrackerEngine : IDisposable
         {
             this.nextCharacterLeagueCheckUtc = now.AddSeconds(1);
             this.UpdateCharacterLeague();
+            this.UpdateCharacterName();
         }
         this.UpdateAreaState();
         this.ApplyAutomaticTrackingState(DateTime.UtcNow, gameConnected: true);
@@ -197,7 +198,7 @@ internal sealed class LootTrackerEngine : IDisposable
             }
         }
         bool connected = Core.Process.Pid != 0;
-        var currentGained = this.CurrentGainedLive();
+        var currentGained = this.current == null ? this.CurrentGainedLive() : this.TotalGained(this.current);
         var currentLoot = this.BuildLoot(currentGained, this.current);
         var recentPickups = this.recentPickups.Select(this.BuildRecentPickup).ToList();
         double currentProfit = this.current == null ? 0 : this.NetValue(this.current, currentGained);
@@ -208,12 +209,13 @@ internal sealed class LootTrackerEngine : IDisposable
         foreach (var run in this.runs)
         {
             bool isCurrent = ReferenceEquals(run, this.current);
-            var gained = isCurrent ? currentGained : run.Gained;
+            var gained = isCurrent ? currentGained : this.TotalGained(run);
             totalProfit += isCurrent || run.FrozenProfitEx is null ? this.NetValue(run, gained) : run.FrozenProfitEx.Value;
             totalTime += isCurrent ? this.CurrentLiveTime() : run.ActiveTime;
-            for (int index = 0; index < sessionKills.Length && index < run.Kills.Length; index++)
+            var kills = PartyMerge.Kills(run);
+            for (int index = 0; index < sessionKills.Length && index < kills.Length; index++)
             {
-                sessionKills[index] += run.Kills[index];
+                sessionKills[index] += kills[index];
             }
         }
 
@@ -224,7 +226,7 @@ internal sealed class LootTrackerEngine : IDisposable
             .Select(run =>
             {
                 bool isCurrent = ReferenceEquals(run, this.current);
-                var gained = isCurrent ? currentGained : run.Gained;
+                var gained = isCurrent ? currentGained : this.TotalGained(run);
                 return new MapSummary(
                     run.Id,
                     run.Name,
@@ -232,8 +234,8 @@ internal sealed class LootTrackerEngine : IDisposable
                     isCurrent ? this.CurrentLiveTime() : run.ActiveTime,
                     isCurrent || run.FrozenProfitEx is null ? this.NetValue(run, gained) : run.FrozenProfitEx.Value,
                     this.CostOf(run, gained),
-                    gained.Count(entry => entry.Value != 0) + (run.CostEx > 0 ? 1 : 0),
-                    (int[])run.Kills.Clone(),
+                    gained.Count(entry => entry.Value != 0) + (run.ChargedEx > 0 ? 1 : 0),
+                    PartyMerge.Kills(run),
                     isCurrent && this.onMap);
             })
             .ToList();
@@ -252,9 +254,9 @@ internal sealed class LootTrackerEngine : IDisposable
             this.trackingPaused,
             status,
             this.current?.Name ?? "—",
-            this.onMap ? this.current?.CostPresetId ?? string.Empty : string.Empty,
-            this.onMap ? this.current?.CostName ?? string.Empty : string.Empty,
-            this.onMap ? this.current?.CostEx ?? 0 : 0,
+            this.onMap ? this.current?.ChargedId ?? string.Empty : string.Empty,
+            this.onMap ? this.current?.ChargedName ?? string.Empty : string.Empty,
+            this.onMap ? this.current?.ChargedEx ?? 0 : 0,
             this.CurrentLiveTime(),
             this.CurrentSessionTime(),
             totalTime,
@@ -270,34 +272,8 @@ internal sealed class LootTrackerEngine : IDisposable
             this.priceCache.LastSyncUtc,
             this.priceCache.Status,
             this.priceCache.LastError,
-            this.characterLeague);
-    }
-
-    /// Everything gained and spent in this session as bare keys and counts, which is what a party
-    /// member shares: names and prices are filled in by whoever displays them.
-    public IReadOnlyList<ItemCount> GetSessionItems()
-    {
-        var total = new Dictionary<string, long>(StringComparer.Ordinal);
-        foreach (var run in this.runs)
-        {
-            MergeInto(total, ReferenceEquals(run, this.current) ? this.CurrentGainedLive() : run.Gained);
-        }
-
-        return total.OrderBy(entry => entry.Key, StringComparer.Ordinal)
-            .Select(entry => new ItemCount(entry.Key, entry.Value))
-            .ToList();
-    }
-
-    /// Names and prices a list of items with this client's language, league and manual prices.
-    public IReadOnlyList<LootLine> DescribeItems(IEnumerable<ItemCount> items)
-    {
-        var total = new Dictionary<string, long>(StringComparer.Ordinal);
-        foreach (var item in items)
-        {
-            total[item.Key] = total.GetValueOrDefault(item.Key) + item.Count;
-        }
-
-        return this.BuildLoot(total);
+            this.characterLeague,
+            this.onMap && this.followsPartyHost && this.current?.PartyCost != null);
     }
 
     public void ResetSession()
@@ -310,6 +286,7 @@ internal sealed class LootTrackerEngine : IDisposable
 
         this.BankActiveTime(DateTime.UtcNow);
         this.ArchiveSession();
+        this.IgnoreRecordedShares();
         this.runs.Clear();
         this.current = null;
         this.runStartUtc = null;
@@ -365,6 +342,8 @@ internal sealed class LootTrackerEngine : IDisposable
         if (this.onMap && this.current != null)
         {
             ApplyCostPreset(this.current, selected, this.priceCache.DivineToExaltedRate);
+            // An own choice replaces a cost left over from a party; a present host sends it again.
+            this.current.PartyCost = null;
             this.current.FrozenProfitEx = null;
             this.SaveActiveSession();
             return;
@@ -635,7 +614,7 @@ internal sealed class LootTrackerEngine : IDisposable
             this.liveLegDelta.Clear();
             this.current.EndedUtc = now;
             this.current.ClosingDivineRate = this.priceCache.DivineToExaltedRate;
-            this.current.FrozenProfitEx = this.NetValue(this.current, this.current.Gained);
+            this.current.FrozenProfitEx = this.NetValue(this.current, this.TotalGained(this.current));
         }
         else if (this.safeZoneEnteredUtc == null)
         {
@@ -903,14 +882,14 @@ internal sealed class LootTrackerEngine : IDisposable
             result.Add(new LootLine(entry.Key, label, entry.Value, unit, priced ? unit * entry.Value : 0, priced, this.ResolveIconUrl(entry.Key)));
         }
 
-        if (run is { CostEx: > 0 })
+        if (run is { ChargedEx: > 0 })
         {
             result.Add(new LootLine(
-                CostEntryPrefix + run.CostPresetId,
-                run.CostName,
+                CostEntryPrefix + run.ChargedId,
+                run.ChargedName,
                 -1,
-                run.CostEx,
-                -run.CostEx,
+                run.ChargedEx,
+                -run.ChargedEx,
                 true,
                 string.Empty));
         }
@@ -929,14 +908,17 @@ internal sealed class LootTrackerEngine : IDisposable
             priced ? unit * pickup.Count : 0,
             priced,
             this.ResolveIconUrl(pickup.Key),
-            pickup.PickedUpUtc);
+            pickup.PickedUpUtc,
+            pickup.Player);
     }
 
     private void ObserveRecentPickups(Dictionary<string, long> snapshot, DateTime now)
     {
         if (this.previousInventory != null)
         {
-            AppendRecentPickups(this.recentPickups, Diff(snapshot, this.previousInventory), now);
+            var change = Diff(snapshot, this.previousInventory);
+            AppendRecentPickups(this.recentPickups, change, now);
+            this.SharePickups(change, now);
         }
         this.previousInventory = new Dictionary<string, long>(snapshot, StringComparer.Ordinal);
     }
@@ -945,11 +927,12 @@ internal sealed class LootTrackerEngine : IDisposable
         List<RecentPickup> target,
         IReadOnlyDictionary<string, long> change,
         DateTime pickedUpUtc,
-        int limit = 50)
+        int limit = 50,
+        string player = "")
     {
         foreach (var entry in change.Where(entry => entry.Value > 0).Reverse())
         {
-            target.Insert(0, new RecentPickup(entry.Key, entry.Value, pickedUpUtc));
+            target.Insert(0, new RecentPickup(entry.Key, entry.Value, pickedUpUtc, player));
         }
         if (target.Count > limit)
         {
@@ -971,7 +954,7 @@ internal sealed class LootTrackerEngine : IDisposable
         return total;
     }
 
-    private double NetValue(MapRun run, Dictionary<string, long> gained) => this.ValueOf(gained) - run.CostEx;
+    private double NetValue(MapRun run, Dictionary<string, long> gained) => this.ValueOf(gained) - run.ChargedEx;
 
     /// What the map cost, as a positive number: the priced value of the negative side of its loot.
     ///
@@ -988,7 +971,7 @@ internal sealed class LootTrackerEngine : IDisposable
             }
         }
 
-        return -total + run.CostEx;
+        return -total + run.ChargedEx;
     }
 
     internal static CostPreset? ResolveCostPreset(IReadOnlyList<CostPreset> presets, string mapName) =>
@@ -1643,6 +1626,9 @@ internal sealed class LootTrackerEngine : IDisposable
             CostEx = run.CostEx,
             Gained = new Dictionary<string, long>(ReferenceEquals(run, this.current) ? this.CurrentGainedLive() : run.Gained, StringComparer.Ordinal),
             Kills = (int[])run.Kills.Clone(),
+            PartyShares = run.PartyShares,
+            PartyCost = run.PartyCost,
+            PartyChanged = run.PartyChanged,
         }).ToList();
         double pausedSeconds = this.sessionPausedTime.TotalSeconds;
         if (this.trackingPaused && this.pauseStartedUtc is { } pausedAt)
@@ -1660,7 +1646,11 @@ internal sealed class LootTrackerEngine : IDisposable
             ItemNames = new Dictionary<string, string>(this.itemBaseNames, StringComparer.Ordinal),
             Runs = copies,
         };
-        this.store.SaveActiveSession(state, run => this.BuildLoot(run.Gained, run));
+        this.store.SaveActiveSession(state, run => this.BuildLoot(PartyMerge.Gained(run, run.Gained), run));
+        foreach (var run in this.runs)
+        {
+            run.PartyChanged = false;
+        }
     }
 
     private void DisposeSession()
@@ -1697,9 +1687,9 @@ internal sealed class LootTrackerEngine : IDisposable
         {
             run.EndedUtc ??= DateTime.UtcNow;
             run.ClosingDivineRate = run.ClosingDivineRate > 0 ? run.ClosingDivineRate : this.priceCache.DivineToExaltedRate;
-            run.FrozenProfitEx ??= this.NetValue(run, run.Gained);
+            run.FrozenProfitEx ??= this.NetValue(run, this.TotalGained(run));
         }
-        this.store.ArchiveSession(state, run => this.BuildLoot(run.Gained, run));
+        this.store.ArchiveSession(state, run => this.BuildLoot(PartyMerge.Gained(run, run.Gained), run));
     }
 
     internal static Dictionary<string, long> Diff(Dictionary<string, long> current, Dictionary<string, long> baseline)
@@ -1726,7 +1716,7 @@ internal sealed class LootTrackerEngine : IDisposable
         return result;
     }
 
-    private static void MergeInto(Dictionary<string, long> target, Dictionary<string, long> delta)
+    internal static void MergeInto(Dictionary<string, long> target, Dictionary<string, long> delta)
     {
         foreach (var entry in delta)
         {
@@ -1784,7 +1774,7 @@ internal sealed class LootTrackerEngine : IDisposable
         public bool Tallied { get; set; }
     }
 
-    internal sealed record RecentPickup(string Key, long Count, DateTime PickedUpUtc);
+    internal sealed record RecentPickup(string Key, long Count, DateTime PickedUpUtc, string Player = "");
 
     [DllImport("kernel32.dll", SetLastError = true)]
     private static extern IntPtr OpenProcess(uint access, bool inheritHandle, int processId);

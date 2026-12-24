@@ -271,15 +271,17 @@
   "finishSetup": "完成设置",
   "party": "组队",
   "partyCode": "组队码",
-  "partyName": "你的名字",
   "createParty": "创建队伍",
   "joinParty": "加入队伍",
   "leaveParty": "退出队伍",
-  "partyMembers": "队员",
-  "partyTotalRevenue": "队伍总收益",
-  "partyRevenuePerHour": "队伍每小时收益",
-  "partyLoot": "队伍掉落",
-  "partyOffline": "离线",
+  "partyHost": "房主",
+  "partyMemberPickedUp": "{player} 拾取了 {item}",
+  "@partyMemberPickedUp": {
+    "placeholders": {
+      "player": { "type": "String" },
+      "item": { "type": "String" }
+    }
+  },
   "partyYou": "我",
   "partyErrorNotFound": "组队码不存在",
   "partyErrorFull": "队伍已满",

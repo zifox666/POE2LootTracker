@@ -1,7 +1,7 @@
 // Command party relays loot statistics between the members of a POE2 LootTracker party.
 //
 // Everything lives in memory. A client that is still in a party recreates it after a restart of the
-// server (see syncRequest.Rejoin), so nothing has to be persisted.
+// server (see clientMessage.Rejoin), so nothing has to be persisted.
 package main
 
 import (

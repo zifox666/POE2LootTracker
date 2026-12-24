@@ -811,9 +811,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get partyCode => 'Party code';
 
   @override
-  String get partyName => 'Your name';
-
-  @override
   String get createParty => 'Create party';
 
   @override
@@ -823,19 +820,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get leaveParty => 'Leave party';
 
   @override
-  String get partyMembers => 'Members';
+  String get partyHost => 'Host';
 
   @override
-  String get partyTotalRevenue => 'Party revenue';
-
-  @override
-  String get partyRevenuePerHour => 'Party revenue per hour';
-
-  @override
-  String get partyLoot => 'Party loot';
-
-  @override
-  String get partyOffline => 'Offline';
+  String partyMemberPickedUp(String player, String item) {
+    return '$player picked up $item';
+  }
 
   @override
   String get partyYou => 'You';

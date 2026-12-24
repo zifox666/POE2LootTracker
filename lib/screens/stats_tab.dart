@@ -8,6 +8,7 @@ import '../dialogs.dart';
 import '../l10n/app_localizations.dart';
 import '../models.dart';
 import '../widgets/common.dart';
+import '../widgets/party_button.dart';
 
 /// The stats tab: a summary strip on top, then the map log beside the loot/cost statistics.
 ///
@@ -59,7 +60,14 @@ class _StatsTabState extends State<StatsTab> {
     return Column(
       children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(28, 24, 28, 0),
+          padding: const EdgeInsets.fromLTRB(28, 14, 28, 10),
+          child: SectionTitle(
+            l.lootStats,
+            trailing: PartyButton(party: widget.controller.party),
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 28),
           child: _summary(
             context,
             l,
@@ -454,6 +462,10 @@ class _StatsTabState extends State<StatsTab> {
                   selectedId: widget.controller.snapshot.inMap
                       ? widget.controller.snapshot.currentCostPresetId
                       : widget.controller.selectedCostPresetId,
+                  fixedCost: CostPresetSelector.partyCost(
+                    l,
+                    widget.controller.snapshot,
+                  ),
                   onChanged: widget.controller.selectCostPreset,
                 ),
                 const SizedBox(height: 10),

@@ -271,15 +271,17 @@
   "finishSetup": "Finish setup",
   "party": "Party",
   "partyCode": "Party code",
-  "partyName": "Your name",
   "createParty": "Create party",
   "joinParty": "Join party",
   "leaveParty": "Leave party",
-  "partyMembers": "Members",
-  "partyTotalRevenue": "Party revenue",
-  "partyRevenuePerHour": "Party revenue per hour",
-  "partyLoot": "Party loot",
-  "partyOffline": "Offline",
+  "partyHost": "Host",
+  "partyMemberPickedUp": "{player} picked up {item}",
+  "@partyMemberPickedUp": {
+    "placeholders": {
+      "player": { "type": "String" },
+      "item": { "type": "String" }
+    }
+  },
   "partyYou": "You",
   "partyErrorNotFound": "No party with this code",
   "partyErrorFull": "This party is full",

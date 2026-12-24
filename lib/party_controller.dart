@@ -9,99 +9,73 @@ import 'app_controller.dart';
 import 'models.dart';
 import 'party_service.dart';
 
-/// Keeps this client's loot statistics and those of its party in step with the party server.
+/// Connects the tracker host with those of the other party members.
 ///
-/// Only item keys and counts travel; every client names and prices them itself, so the whole party
-/// list reads in one language and one set of prices no matter who picked an item up.
+/// The hosts do the actual work: each reports what its own player gained, and merges what the others
+/// gained in the same maps into its statistics. This class only carries their states.
 class PartyController extends ChangeNotifier {
-  PartyController(
-    this.app, {
-    PartyService? service,
-    this.interval = const Duration(seconds: 3),
-  }) : service = service ?? PartyService();
+  PartyController(this.app, {PartyService? service})
+    : service = service ?? PartyService();
+
+  /// How often the host is asked for changes. Pickups are sent at once, see [pickedUp].
+  static const pollInterval = Duration(milliseconds: 500);
+  static const _retryDelays = [1, 2, 5, 10];
 
   final AppController app;
   final PartyService service;
-  final Duration interval;
 
   String? code;
   String self = '';
   List<PartyMember> members = const [];
 
-  /// What the selected member (or everyone, when null) gained and spent.
-  List<LootEntry> loot = const [];
-  String? selectedMemberId;
-
   /// A [PartyException.code], or null while everything works.
   String? error;
 
-  /// Creating, joining or leaving.
+  /// Creating or joining.
   bool busy = false;
 
-  final _items = <String, List<Map<String, dynamic>>>{};
-  final _revisions = <String, String>{};
-  Timer? _timer;
-  Future<void>? _syncing;
-  String? _sentRevision;
-  String _lootSignature = '';
+  PartyConnection? _connection;
+  StreamSubscription<PartyUpdate>? _subscription;
+  Completer<void>? _entered;
+  Timer? _poll;
+  Timer? _retry;
+  int _failures = 0;
+  bool _sending = false;
+  bool _sendAgain = false;
+  bool _isHost = false;
   bool _disposed = false;
+  String _lastSent = '';
+  final _sentItems = <String, String>{};
+  final _receivedItems = <String, (String, dynamic)>{};
 
   bool get active => code != null;
-  String get name => app.settings['partyName']?.toString() ?? '';
-
-  double get totalProfitEx =>
-      members.fold(0, (total, member) => total + member.totalProfitEx);
-  double get perHourEx =>
-      members.fold(0, (total, member) => total + member.perHourEx);
-  int get mapCount =>
-      members.fold(0, (total, member) => total + member.mapCount);
-  List<int> get kills => [
-    for (var rarity = 0; rarity < 4; rarity++)
-      members.fold(
-        0,
-        (total, member) =>
-            total + (rarity < member.kills.length ? member.kills[rarity] : 0),
-      ),
-  ];
 
   /// Continues the party this client was in when it was last closed.
   void resume() {
     final saved = app.settings['partyCode']?.toString() ?? '';
     if (saved.isEmpty || active) return;
     code = saved;
-    notifyListeners();
-    _schedule(Duration.zero);
+    _notify();
+    unawaited(_reconnect());
   }
 
-  Future<void> create(String name) => _enter(name, service.create);
+  Future<void> create() => _enter({'op': 'create'});
 
-  Future<void> join(String name, String code) => _enter(
-    name,
-    (body) => service.sync(code.trim().toUpperCase(), {...body}),
-  );
+  Future<void> join(String code) =>
+      _enter({'op': 'join', 'code': code.trim().toUpperCase()});
 
-  Future<void> _enter(
-    String name,
-    Future<PartyState> Function(Map<String, dynamic> body) request,
-  ) async {
+  Future<void> _enter(Map<String, dynamic> first) async {
     if (busy || active) return;
     busy = true;
     error = null;
-    notifyListeners();
+    _isHost = false;
+    _notify();
     try {
-      await app.updateSettings({
-        'partyName': name.trim(),
-        if ((app.settings['partyKey']?.toString() ?? '').isEmpty)
-          'partyKey': _newKey(),
-      });
-      _reset();
-      final body = await _body();
-      final state = await request(body);
-      if (_disposed) return;
-      code = state.code;
-      await _apply(state, body['itemsRev'] as String);
-      _schedule(interval);
-      await app.updateSettings({'partyCode': state.code});
+      if ((app.settings['partyKey']?.toString() ?? '').isEmpty) {
+        await app.updateSettings({'partyKey': _newKey()});
+      }
+      await _open(first);
+      if (code case final code?) await app.updateSettings({'partyCode': code});
     } on PartyException catch (exception) {
       error = exception.code;
     } catch (exception) {
@@ -113,145 +87,238 @@ class PartyController extends ChangeNotifier {
   }
 
   Future<void> leave() async {
-    final current = code;
-    if (busy || current == null) return;
-    busy = true;
-    _timer?.cancel();
-    notifyListeners();
+    if (busy || !active) return;
+    final connection = _connection;
+    _detach();
+    code = null;
+    error = null;
+    self = '';
+    members = const [];
+    _receivedItems.clear();
+    _notify();
     try {
-      // A sync still on its way would put this client straight back into the party.
-      await _syncing;
-      _timer?.cancel();
-      code = null;
-      error = null;
-      _reset();
-      await app.updateSettings({'partyCode': ''});
-      await service.leave(current, app.settings['partyKey'].toString());
-    } on PartyException {
-      // Unreachable: the server drops members it no longer hears from.
-    } catch (exception) {
-      app.setError('party: $exception');
-    } finally {
-      busy = false;
-      _notify();
+      connection?.send({'op': 'leave'});
+    } catch (_) {
+      // Not connected: the server drops members it no longer hears from.
     }
+    unawaited(connection?.close());
+    await app.updateSettings({'partyCode': ''});
+    await app.host.request('applyParty', {'members': const []});
   }
 
-  Future<void> selectMember(String? id) async {
-    selectedMemberId = id;
-    await _describe();
-    _notify();
-  }
+  /// Sends the own state right away instead of at the next poll.
+  void pickedUp() => unawaited(_send());
 
-  /// Re-prices the list, for changes the snapshot does not show such as a manual price.
-  Future<void> refreshLoot() async {
-    if (!active) return;
-    _lootSignature = '';
-    await _describe();
-    _notify();
-  }
-
-  void _schedule(Duration delay) {
-    _timer?.cancel();
-    if (_disposed) return;
-    _timer = Timer(delay, () => _syncing = _sync());
-  }
-
-  Future<void> _sync() async {
-    final current = code;
-    if (current == null) return;
-    try {
-      final body = await _body();
-      final state = await service.sync(current, {...body, 'rejoin': true});
-      if (_disposed) return;
-      await _apply(state, body['itemsRev'] as String);
-      error = null;
-    } on PartyException catch (exception) {
-      error = exception.code;
-    } catch (exception) {
-      debugPrint('party: sync failed: $exception');
+  /// Connects, enters the party and waits for the server's first answer.
+  Future<void> _open(Map<String, dynamic> first) async {
+    final state = await _state();
+    final connection = await service.connect();
+    if (_disposed) {
+      unawaited(connection.close());
+      return;
     }
-    _notify();
-    if (!busy) _schedule(interval);
-  }
-
-  Future<Map<String, dynamic>> _body() async {
-    final items = listOfMaps(
-      await app.host.request('getSessionItems'),
-    ).take(1000).toList();
-    final revision = sha1
-        .convert(utf8.encode(jsonEncode(items)))
-        .toString()
-        .substring(0, 16);
-    final snapshot = app.snapshot;
-    return {
+    final entered = _entered = Completer<void>();
+    _connection = connection;
+    _sentItems.clear();
+    _receivedItems.clear();
+    _subscription = connection.updates.listen(
+      (update) => _receive(connection, update),
+      onError: (Object exception) => _lost(
+        connection,
+        exception is PartyException ? exception.code : 'connection',
+      ),
+      onDone: () => _lost(connection, 'connection'),
+      cancelOnError: true,
+    );
+    connection.send({
+      ...first,
       'key': app.settings['partyKey'],
-      'name': name,
-      'summary': {
-        'league': app.leagueName,
-        'mapName': snapshot.mapName,
-        'inMap': snapshot.inMap,
-        'gameConnected': snapshot.gameConnected,
-        'totalProfitEx': snapshot.totalProfitEx,
-        'perHourEx': snapshot.perHourEx,
-        'mapCount': snapshot.mapCount,
-        'activeMs': snapshot.activeTime.inMilliseconds,
-        'kills': snapshot.kills,
+      ..._withoutKnownItems(state),
+    });
+    _lastSent = jsonEncode(state);
+    await entered.future.timeout(
+      const Duration(seconds: 12),
+      onTimeout: () {
+        _detach();
+        unawaited(connection.close());
+        throw const PartyException('connection');
       },
-      'itemsRev': revision,
-      if (revision != _sentRevision) 'items': items,
-      'known': _revisions,
+    );
+    _failures = 0;
+    _poll = Timer.periodic(pollInterval, (_) => unawaited(_send()));
+  }
+
+  void _receive(PartyConnection connection, PartyUpdate update) {
+    if (!identical(connection, _connection)) return;
+    final before = _visibleState;
+    code = update.code;
+    self = update.self;
+    members = update.members;
+    error = null;
+    _isHost = members.any((member) => member.id == self && member.host);
+    if (!(_entered?.isCompleted ?? true)) _entered!.complete();
+    if (before != _visibleState) _notify();
+    unawaited(
+      _apply(update).catchError((Object exception) {
+        debugPrint('party: could not apply the update: $exception');
+      }),
+    );
+  }
+
+  Future<void> _apply(PartyUpdate update) async {
+    final present = <String>{};
+    final others = <Map<String, dynamic>>[];
+    for (final member in update.members) {
+      if (member.id == update.self) continue;
+      final runs = <Map<String, dynamic>>[];
+      for (final run in member.runs) {
+        final id = '${member.id}/${run['id']}';
+        final revision = run['itemsRev']?.toString() ?? '';
+        present.add(id);
+        if (run['items'] is List) _receivedItems[id] = (revision, run['items']);
+        final known = _receivedItems[id];
+        if (known == null || known.$1 != revision) continue;
+        runs.add({...run, 'items': known.$2});
+      }
+      others.add({
+        'id': member.id,
+        'name': member.name,
+        'host': member.host,
+        'runs': runs,
+        'pickups': member.pickups,
+      });
+    }
+    _receivedItems.removeWhere((id, _) => !present.contains(id));
+    // An empty list would tell the host that the party is over, which is also right for a party of
+    // one: there is nobody whose costs would apply.
+    await app.host.request('applyParty', {'members': others});
+  }
+
+  void _lost(PartyConnection connection, String reason) {
+    if (!identical(connection, _connection)) return;
+    _detach();
+    unawaited(connection.close());
+    final entered = _entered;
+    if (entered != null && !entered.isCompleted) {
+      entered.completeError(PartyException(reason));
+      return;
+    }
+    error = reason;
+    _notify();
+    _scheduleReconnect();
+  }
+
+  void _scheduleReconnect() {
+    if (_disposed || !active) return;
+    final delay = _retryDelays[min(_failures++, _retryDelays.length - 1)];
+    _retry?.cancel();
+    _retry = Timer(Duration(seconds: delay), () => unawaited(_reconnect()));
+  }
+
+  Future<void> _reconnect() async {
+    final current = code;
+    if (current == null || _disposed) return;
+    try {
+      await _open({
+        'op': 'join',
+        'code': current,
+        'rejoin': true,
+        'host': _isHost,
+      });
+    } on PartyException catch (exception) {
+      if (code != current) return;
+      error = exception.code;
+      _notify();
+      _scheduleReconnect();
+    } catch (exception) {
+      debugPrint('party: reconnect failed: $exception');
+      _scheduleReconnect();
+    }
+  }
+
+  Future<void> _send() async {
+    final connection = _connection;
+    if (connection == null || _poll == null) return;
+    if (_sending) {
+      _sendAgain = true;
+      return;
+    }
+    _sending = true;
+    try {
+      do {
+        _sendAgain = false;
+        final state = await _state();
+        if (!identical(connection, _connection)) return;
+        final encoded = jsonEncode(state);
+        if (encoded == _lastSent) continue;
+        connection.send({'op': 'state', ..._withoutKnownItems(state)});
+        _lastSent = encoded;
+      } while (_sendAgain);
+    } catch (exception) {
+      debugPrint('party: could not send the state: $exception');
+    } finally {
+      _sending = false;
+    }
+  }
+
+  Future<Map<String, dynamic>> _state() async {
+    final value = await app.host.request('getPartyState');
+    final state = value is Map
+        ? value.cast<String, dynamic>()
+        : const <String, dynamic>{};
+    return {
+      'name': state['name'] ?? '',
+      'runs': [
+        for (final run in listOfMaps(state['runs']))
+          {
+            ...run,
+            'itemsRev': sha1
+                .convert(utf8.encode(jsonEncode(run['items'])))
+                .toString()
+                .substring(0, 16),
+          },
+      ],
+      'pickups': state['pickups'] ?? const [],
     };
   }
 
-  Future<void> _apply(PartyState state, String sentRevision) async {
-    _sentRevision = state.needItems ? null : sentRevision;
-    self = state.self;
-    members = state.members;
-    final present = {for (final member in members) member.id};
-    _items.removeWhere((id, _) => !present.contains(id));
-    _revisions.removeWhere((id, _) => !present.contains(id));
-    for (final member in members) {
-      final items = member.items;
-      if (items == null) continue;
-      _items[member.id] = items;
-      _revisions[member.id] = member.itemsRev;
-    }
-    if (!present.contains(selectedMemberId)) selectedMemberId = null;
-    await _describe();
-  }
-
-  Future<void> _describe() async {
-    final selected = selectedMemberId;
-    final signature = jsonEncode([
-      selected,
-      _revisions,
-      app.snapshot.priceUpdatedUtc?.toIso8601String(),
-      app.settings['language'],
-    ]);
-    if (signature == _lootSignature) return;
-    final lines = await app.host.request('describeItems', {
-      'items': [
-        for (final entry in _items.entries)
-          if (selected == null || entry.key == selected) ...entry.value,
+  /// Leaves out item lists that already went over the current connection.
+  Map<String, dynamic> _withoutKnownItems(Map<String, dynamic> state) {
+    final runs = listOfMaps(state['runs']);
+    final known = Map.of(_sentItems);
+    _sentItems
+      ..clear()
+      ..addEntries([
+        for (final run in runs)
+          MapEntry(run['id'] as String, run['itemsRev'] as String),
+      ]);
+    return {
+      ...state,
+      'runs': [
+        for (final run in runs)
+          known[run['id']] == run['itemsRev']
+              ? ({...run}..remove('items'))
+              : run,
       ],
-    });
-    // Another member may have been selected while the host was answering.
-    if (selected != selectedMemberId) return;
-    loot = listOfMaps(lines).map(LootEntry.fromJson).toList();
-    _lootSignature = signature;
+    };
   }
 
-  void _reset() {
-    self = '';
-    members = const [];
-    loot = const [];
-    selectedMemberId = null;
-    _items.clear();
-    _revisions.clear();
-    _sentRevision = null;
-    _lootSignature = '';
+  void _detach() {
+    _poll?.cancel();
+    _poll = null;
+    _retry?.cancel();
+    unawaited(_subscription?.cancel());
+    _subscription = null;
+    _connection = null;
   }
+
+  String get _visibleState => jsonEncode([
+    code,
+    error,
+    self,
+    for (final member in members)
+      [member.id, member.name, member.online, member.host],
+  ]);
 
   void _notify() {
     if (!_disposed) notifyListeners();
@@ -268,7 +335,9 @@ class PartyController extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
-    _timer?.cancel();
+    final connection = _connection;
+    _detach();
+    unawaited(connection?.close());
     service.close();
     super.dispose();
   }

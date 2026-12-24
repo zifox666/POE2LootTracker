@@ -48,6 +48,11 @@ void main() {
     expect(find.text('成本设置'), findsOneWidget);
     expect(find.text('设置'), findsWidgets);
     expect(find.text('当前成本'), findsOneWidget);
+    await tester.tap(find.text('组队'));
+    await tester.pumpAndSettle();
+    expect(find.text('创建队伍'), findsOneWidget);
+    await tester.tapAt(const Offset(4, 4));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('成本设置'));
     await tester.pumpAndSettle();
     expect(find.text('添加成本'), findsOneWidget);

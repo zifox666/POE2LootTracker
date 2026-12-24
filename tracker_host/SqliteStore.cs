@@ -121,6 +121,7 @@ internal sealed class SqliteStore : IDisposable
                 """;
             using var reader = sessionCommand.ExecuteReader();
             if (!reader.Read()) return null;
+            var partyJson = new Dictionary<string, string>(StringComparer.Ordinal);
             var state = new ActiveSessionState
             {
                 Id = reader.GetString(0),
@@ -135,7 +136,7 @@ internal sealed class SqliteStore : IDisposable
             maps.CommandText = """
                 SELECT id, name, area_hash, area_level, started_utc, ended_utc, active_ms,
                        closing_divine_rate, kills_normal, kills_magic, kills_rare, kills_unique, profit_ex,
-                       cost_preset_id, cost_name, cost_ex
+                       cost_preset_id, cost_name, cost_ex, party_json
                 FROM map_runs WHERE session_id = $session ORDER BY started_utc
                 """;
             maps.Parameters.AddWithValue("$session", state.Id);
@@ -159,10 +160,15 @@ internal sealed class SqliteStore : IDisposable
                     CostName = mapReader.GetString(14),
                     CostEx = mapReader.GetDouble(15),
                 };
+                partyJson[run.Id] = mapReader.GetString(16);
                 state.Runs.Add(run);
             }
             mapReader.Close();
-            foreach (var run in state.Runs) run.Gained = LoadLootCounts(run.Id);
+            foreach (var run in state.Runs)
+            {
+                run.Gained = LoadLootCounts(run.Id);
+                PartyMerge.Restore(run, partyJson[run.Id]);
+            }
             return state;
         }
     }
@@ -177,7 +183,7 @@ internal sealed class SqliteStore : IDisposable
             {
                 bool frozen = IsFrozen(run.Id, transaction);
                 UpsertMap(run, state.Id, transaction);
-                if (!frozen || run.EndedUtc is null) ReplaceLoot(run.Id, run.Gained, lootBuilder(run), transaction);
+                if (!frozen || run.EndedUtc is null || run.PartyChanged) ReplaceLoot(run.Id, run.Gained, lootBuilder(run), transaction);
             }
             transaction.Commit();
         }
@@ -193,7 +199,7 @@ internal sealed class SqliteStore : IDisposable
                 bool frozen = IsFrozen(run.Id, transaction);
                 run.EndedUtc ??= DateTime.UtcNow;
                 UpsertMap(run, state.Id, transaction);
-                if (!frozen) ReplaceLoot(run.Id, run.Gained, lootBuilder(run), transaction);
+                if (!frozen || run.PartyChanged) ReplaceLoot(run.Id, run.Gained, lootBuilder(run), transaction);
             }
             UpsertSession(state, "archived", DateTime.UtcNow, transaction);
             transaction.Commit();
@@ -440,7 +446,8 @@ internal sealed class SqliteStore : IDisposable
               profit_ex REAL NOT NULL DEFAULT 0, closing_divine_rate REAL NOT NULL DEFAULT 0,
               kills_normal INTEGER NOT NULL DEFAULT 0, kills_magic INTEGER NOT NULL DEFAULT 0,
               kills_rare INTEGER NOT NULL DEFAULT 0, kills_unique INTEGER NOT NULL DEFAULT 0,
-              cost_preset_id TEXT NOT NULL DEFAULT '', cost_name TEXT NOT NULL DEFAULT '', cost_ex REAL NOT NULL DEFAULT 0);
+              cost_preset_id TEXT NOT NULL DEFAULT '', cost_name TEXT NOT NULL DEFAULT '', cost_ex REAL NOT NULL DEFAULT 0,
+              party_json TEXT NOT NULL DEFAULT '');
             CREATE TABLE IF NOT EXISTS loot_entries(
               map_id TEXT NOT NULL REFERENCES map_runs(id) ON DELETE CASCADE, item_key TEXT NOT NULL,
               display_name TEXT NOT NULL, rarity INTEGER NOT NULL DEFAULT 0, count INTEGER NOT NULL,
@@ -487,6 +494,7 @@ internal sealed class SqliteStore : IDisposable
             "ALTER TABLE map_runs ADD COLUMN cost_preset_id TEXT NOT NULL DEFAULT '';",
             "ALTER TABLE map_runs ADD COLUMN cost_name TEXT NOT NULL DEFAULT '';",
             "ALTER TABLE map_runs ADD COLUMN cost_ex REAL NOT NULL DEFAULT 0;",
+            "ALTER TABLE map_runs ADD COLUMN party_json TEXT NOT NULL DEFAULT '';",
         })
         {
             try
@@ -500,7 +508,7 @@ internal sealed class SqliteStore : IDisposable
             }
         }
         using var version = connection.CreateCommand();
-        version.CommandText = "UPDATE schema_info SET version = 4";
+        version.CommandText = "UPDATE schema_info SET version = 5";
         version.ExecuteNonQuery();
     }
 
@@ -545,14 +553,15 @@ internal sealed class SqliteStore : IDisposable
         command.CommandText = """
             INSERT INTO map_runs(id, session_id, name, area_hash, area_level, started_utc, ended_utc, active_ms,
               profit_ex, closing_divine_rate, kills_normal, kills_magic, kills_rare, kills_unique,
-              cost_preset_id, cost_name, cost_ex)
+              cost_preset_id, cost_name, cost_ex, party_json)
             VALUES($id, $session, $name, $hash, $level, $started, $ended, $active, $profit, $rate, $n, $m, $r, $u,
-              $costPreset, $costName, $costEx)
+              $costPreset, $costName, $costEx, $party)
             ON CONFLICT(id) DO UPDATE SET ended_utc = excluded.ended_utc, active_ms = excluded.active_ms,
               profit_ex = CASE WHEN excluded.ended_utc IS NULL OR map_runs.ended_utc IS NULL THEN excluded.profit_ex ELSE map_runs.profit_ex END,
               closing_divine_rate = excluded.closing_divine_rate, kills_normal = excluded.kills_normal,
               kills_magic = excluded.kills_magic, kills_rare = excluded.kills_rare, kills_unique = excluded.kills_unique,
-              cost_preset_id = excluded.cost_preset_id, cost_name = excluded.cost_name, cost_ex = excluded.cost_ex
+              cost_preset_id = excluded.cost_preset_id, cost_name = excluded.cost_name, cost_ex = excluded.cost_ex,
+              party_json = excluded.party_json
             """;
         command.Parameters.AddWithValue("$id", run.Id);
         command.Parameters.AddWithValue("$session", sessionId);
@@ -564,13 +573,15 @@ internal sealed class SqliteStore : IDisposable
         command.Parameters.AddWithValue("$active", (long)run.ActiveTime.TotalMilliseconds);
         command.Parameters.AddWithValue("$profit", run.FrozenProfitEx ?? 0);
         command.Parameters.AddWithValue("$rate", run.ClosingDivineRate);
-        command.Parameters.AddWithValue("$n", run.Kills.ElementAtOrDefault(0));
-        command.Parameters.AddWithValue("$m", run.Kills.ElementAtOrDefault(1));
-        command.Parameters.AddWithValue("$r", run.Kills.ElementAtOrDefault(2));
-        command.Parameters.AddWithValue("$u", run.Kills.ElementAtOrDefault(3));
+        var kills = PartyMerge.Kills(run);
+        command.Parameters.AddWithValue("$n", kills.ElementAtOrDefault(0));
+        command.Parameters.AddWithValue("$m", kills.ElementAtOrDefault(1));
+        command.Parameters.AddWithValue("$r", kills.ElementAtOrDefault(2));
+        command.Parameters.AddWithValue("$u", kills.ElementAtOrDefault(3));
         command.Parameters.AddWithValue("$costPreset", run.CostPresetId);
         command.Parameters.AddWithValue("$costName", run.CostName);
         command.Parameters.AddWithValue("$costEx", run.CostEx);
+        command.Parameters.AddWithValue("$party", PartyMerge.Serialize(run));
         command.ExecuteNonQuery();
     }
 

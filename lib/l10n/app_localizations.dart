@@ -1610,12 +1610,6 @@ abstract class AppLocalizations {
   /// **'Party code'**
   String get partyCode;
 
-  /// No description provided for @partyName.
-  ///
-  /// In en, this message translates to:
-  /// **'Your name'**
-  String get partyName;
-
   /// No description provided for @createParty.
   ///
   /// In en, this message translates to:
@@ -1634,35 +1628,17 @@ abstract class AppLocalizations {
   /// **'Leave party'**
   String get leaveParty;
 
-  /// No description provided for @partyMembers.
+  /// No description provided for @partyHost.
   ///
   /// In en, this message translates to:
-  /// **'Members'**
-  String get partyMembers;
+  /// **'Host'**
+  String get partyHost;
 
-  /// No description provided for @partyTotalRevenue.
+  /// No description provided for @partyMemberPickedUp.
   ///
   /// In en, this message translates to:
-  /// **'Party revenue'**
-  String get partyTotalRevenue;
-
-  /// No description provided for @partyRevenuePerHour.
-  ///
-  /// In en, this message translates to:
-  /// **'Party revenue per hour'**
-  String get partyRevenuePerHour;
-
-  /// No description provided for @partyLoot.
-  ///
-  /// In en, this message translates to:
-  /// **'Party loot'**
-  String get partyLoot;
-
-  /// No description provided for @partyOffline.
-  ///
-  /// In en, this message translates to:
-  /// **'Offline'**
-  String get partyOffline;
+  /// **'{player} picked up {item}'**
+  String partyMemberPickedUp(String player, String item);
 
   /// No description provided for @partyYou.
   ///

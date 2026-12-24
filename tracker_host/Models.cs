@@ -19,6 +19,18 @@ internal sealed class MapRun
     public double CostEx { get; set; }
     public Dictionary<string, long> Gained { get; set; } = new(StringComparer.Ordinal);
     public int[] Kills { get; set; } = new int[4];
+
+    /// Gained, Kills and the cost above are this client's own; the party's part is kept beside them.
+    public Dictionary<string, PartyShare> PartyShares { get; set; } = new(StringComparer.Ordinal);
+    public PartyCost? PartyCost { get; set; }
+
+    /// The party's part changed since the map was last saved, possibly after it had ended here.
+    public bool PartyChanged { get; set; }
+
+    /// The cost that counts: the party host's for a map run together, this client's own otherwise.
+    public string ChargedId => this.PartyCost == null ? this.CostPresetId : PartyMerge.CostId;
+    public string ChargedName => this.PartyCost?.Name ?? this.CostName;
+    public double ChargedEx => this.PartyCost?.Ex ?? this.CostEx;
 }
 
 internal sealed class CostPreset
@@ -47,7 +59,9 @@ internal sealed record RecentPickupLine(
     double TotalEx,
     bool Priced,
     string IconUrl,
-    DateTime PickedUpUtc);
+    DateTime PickedUpUtc,
+    /// The party member who picked it up; empty for this client's own pickups.
+    string Player = "");
 
 internal sealed record MapSummary(
     string Id,
@@ -90,7 +104,9 @@ internal sealed record TrackerSnapshot(
     DateTime PriceUpdatedUtc,
     PriceSyncStatus PriceStatus,
     string PriceError,
-    string CharacterLeague = "");
+    string CharacterLeague = "",
+    /// The current map is charged with the party host's cost instead of an own preset.
+    bool CostFromParty = false);
 
 internal sealed class ActiveSessionState
 {

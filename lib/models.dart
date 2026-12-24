@@ -37,9 +37,13 @@ class RecentPickupEntry extends LootEntry {
     required super.priced,
     required super.iconUrl,
     required this.pickedUpUtc,
+    this.player = '',
   });
 
   final DateTime? pickedUpUtc;
+
+  /// The party member who picked it up; empty for the own player.
+  final String player;
 
   factory RecentPickupEntry.fromJson(Map<String, dynamic> json) =>
       RecentPickupEntry(
@@ -51,6 +55,7 @@ class RecentPickupEntry extends LootEntry {
         priced: json['priced'] as bool? ?? false,
         iconUrl: json['iconUrl'] as String? ?? '',
         pickedUpUtc: DateTime.tryParse(json['pickedUpUtc'] as String? ?? ''),
+        player: json['player'] as String? ?? '',
       );
 }
 
@@ -109,6 +114,7 @@ class TrackerSnapshot {
     required this.currentCostPresetId,
     required this.currentCostName,
     required this.currentCostEx,
+    this.costFromParty = false,
     required this.mapTime,
     required this.sessionTime,
     required this.activeTime,
@@ -140,6 +146,9 @@ class TrackerSnapshot {
   final String currentCostPresetId;
   final String currentCostName;
   final double currentCostEx;
+
+  /// The current map is charged with the party host's cost, so no own preset can be chosen.
+  final bool costFromParty;
   final Duration mapTime;
   final Duration sessionTime;
 
@@ -183,6 +192,7 @@ class TrackerSnapshot {
         currentCostPresetId: json['currentCostPresetId'] as String? ?? '',
         currentCostName: json['currentCostName'] as String? ?? '',
         currentCostEx: (json['currentCostEx'] as num?)?.toDouble() ?? 0,
+        costFromParty: json['costFromParty'] as bool? ?? false,
         mapTime: parseDuration(json['mapTime']),
         sessionTime: parseDuration(json['sessionTime']),
         activeTime: parseDuration(json['activeTime']),

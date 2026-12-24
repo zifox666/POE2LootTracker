@@ -49,7 +49,6 @@ internal sealed class AppSettings
 
     /// Party membership, consumed only by the Flutter shell. PartyKey is this installation's secret
     /// towards the party server; a non-empty PartyCode is rejoined on the next launch.
-    public string PartyName { get; set; } = string.Empty;
     public string PartyCode { get; set; } = string.Empty;
     public string PartyKey { get; set; } = string.Empty;
 
@@ -143,7 +142,6 @@ internal sealed class AppSettings
         RmbPriceSource = value.RmbPriceSource;
         CustomRmbPriceUrl = value.CustomRmbPriceUrl;
         CustomRmbPriceApiKey = value.CustomRmbPriceApiKey;
-        PartyName = value.PartyName ?? string.Empty;
         PartyCode = value.PartyCode ?? string.Empty;
         PartyKey = value.PartyKey ?? string.Empty;
         CostPresets = (value.CostPresets ?? new()).Select(CopyCostPreset).ToList();
@@ -185,7 +183,6 @@ internal sealed class AppSettings
         RmbPriceSource = value.RmbPriceSource;
         CustomRmbPriceUrl = value.CustomRmbPriceUrl;
         CustomRmbPriceApiKey = value.CustomRmbPriceApiKey;
-        PartyName = value.PartyName ?? string.Empty;
         PartyCode = value.PartyCode ?? string.Empty;
         PartyKey = value.PartyKey ?? string.Empty;
         NormalizeUiOnly();

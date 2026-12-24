@@ -35,8 +35,7 @@ class AppController extends ChangeNotifier {
        updateService = updateService ?? UpdateService(),
        qiandaoPriceService = qiandaoPriceService ?? QiandaoPriceService(),
        steamStatsService = steamStatsService ?? SteamStatsService() {
-    party = PartyController(this, service: partyService)
-      ..addListener(notifyListeners);
+    party = PartyController(this, service: partyService);
   }
 
   late final PartyController party;
@@ -339,13 +338,11 @@ class AppController extends ChangeNotifier {
       'itemKey': itemKey,
       'priceEx': priceEx,
     });
-    await party.refreshLoot();
     await refreshMarket();
   }
 
   Future<void> clearManualPrice(String itemKey) async {
     await host.request('clearManualPrice', {'itemKey': itemKey});
-    await party.refreshLoot();
     await refreshMarket();
   }
 
@@ -508,6 +505,9 @@ class AppController extends ChangeNotifier {
           previousPickup?.key != newestPickup?.key ||
           previousPickup?.count != newestPickup?.count ||
           previousPickup?.pickedUpUtc != newestPickup?.pickedUpUtc;
+      if (pickupChanged && (newestPickup?.player.isEmpty ?? false)) {
+        party.pickedUp();
+      }
       final now = DateTime.now();
       if (!pickupChanged &&
           now.difference(_lastSnapshotNotify) < snapshotNotifyInterval) {
@@ -636,7 +636,6 @@ const defaultSettings = <String, dynamic>{
   'rmbPriceSource': 'default',
   'customRmbPriceUrl': '',
   'customRmbPriceApiKey': '',
-  'partyName': '',
   'partyCode': '',
   'partyKey': '',
   // "" asks on every close, "exit" quits, "overlay" keeps tracking in the small window.
@@ -654,6 +653,7 @@ Map<String, dynamic> snapshotToJson(TrackerSnapshot value) => {
   'currentCostPresetId': value.currentCostPresetId,
   'currentCostName': value.currentCostName,
   'currentCostEx': value.currentCostEx,
+  'costFromParty': value.costFromParty,
   'mapTime': value.mapTime.inMilliseconds,
   'sessionTime': value.sessionTime.inMilliseconds,
   // Also pushed: the overlay has no host of its own, so anything it displays has to travel in this
@@ -689,6 +689,7 @@ Map<String, dynamic> snapshotToJson(TrackerSnapshot value) => {
           'priced': e.priced,
           'iconUrl': e.iconUrl,
           'pickedUpUtc': e.pickedUpUtc?.toIso8601String(),
+          'player': e.player,
         },
       )
       .toList(),

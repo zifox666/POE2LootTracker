@@ -221,9 +221,10 @@ internal sealed class HostServer
         switch (type)
         {
             case "getSnapshot": return engine.GetSnapshot();
-            case "getSessionItems": return engine.GetSessionItems();
-            case "describeItems":
-                return engine.DescribeItems(payload.GetProperty("items").Deserialize<List<ItemCount>>(ProtocolJson.Options) ?? []);
+            case "getPartyState": return engine.GetPartyState();
+            case "applyParty":
+                engine.ApplyParty(payload.GetProperty("members").Deserialize<List<PartyMemberState>>(ProtocolJson.Options) ?? []);
+                return new { applied = true };
             case "listSessions": return store.ListSessions();
             case "listMaps": return store.ListMaps(RequiredString(payload, "sessionId"));
             case "getMapDetail": return store.GetMapDetail(RequiredString(payload, "mapId"));

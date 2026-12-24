@@ -305,7 +305,7 @@ class WindowCoordinator {
         : app.snapshot.recentPickups.first;
     final signature = pickup == null
         ? null
-        : '${pickup.key}|${pickup.count}|${pickup.pickedUpUtc}';
+        : '${pickup.player}|${pickup.key}|${pickup.count}|${pickup.pickedUpUtc}';
     if (pickupToastsEnabled != true) {
       pickupToastsEnabled = true;
       lastPresentedPickup = signature;
