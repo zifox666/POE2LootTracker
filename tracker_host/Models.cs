@@ -97,7 +97,9 @@ internal sealed record TrackerSnapshot(
     double PerHourEx,
     double DivineRate,
     int MapCount,
+    /// Kills of the whole session; CurrentKills covers only the current (or last) map.
     int[] Kills,
+    int[] CurrentKills,
     IReadOnlyList<LootLine> Loot,
     IReadOnlyList<RecentPickupLine> RecentPickups,
     IReadOnlyList<MapSummary> Maps,

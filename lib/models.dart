@@ -124,6 +124,7 @@ class TrackerSnapshot {
     required this.divineRate,
     required this.mapCount,
     required this.kills,
+    required this.currentKills,
     required this.loot,
     required this.recentPickups,
     required this.maps,
@@ -160,7 +161,10 @@ class TrackerSnapshot {
   final double perHourEx;
   final double divineRate;
   final int mapCount;
+
+  /// Kills of the whole session; [currentKills] covers only the current (or last) map.
   final List<int> kills;
+  final List<int> currentKills;
   final List<LootEntry> loot;
   final List<RecentPickupEntry> recentPickups;
   final List<MapSummary> maps;
@@ -202,6 +206,7 @@ class TrackerSnapshot {
         divineRate: (json['divineRate'] as num?)?.toDouble() ?? 0,
         mapCount: (json['mapCount'] as num?)?.toInt() ?? 0,
         kills: intList(json['kills']),
+        currentKills: intList(json['currentKills']),
         loot: listOfMaps(json['loot']).map(LootEntry.fromJson).toList(),
         recentPickups: listOfMaps(
           json['recentPickups'],
@@ -235,6 +240,7 @@ class TrackerSnapshot {
     divineRate: 0,
     mapCount: 0,
     kills: [0, 0, 0, 0],
+    currentKills: [0, 0, 0, 0],
     loot: [],
     recentPickups: [],
     maps: [],

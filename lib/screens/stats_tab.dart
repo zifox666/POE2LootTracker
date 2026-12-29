@@ -23,7 +23,7 @@ class StatsTab extends StatefulWidget {
 }
 
 class _StatsTabState extends State<StatsTab> {
-  /// The host keeps up to 100 runs per session, so the log is paged instead of rendered whole. The
+  /// A session can hold any number of runs, so the log is paged instead of rendered whole. The
   /// current page survives rebuilds (state pushes happen once a second) and is clamped whenever the
   /// data shrinks under it.
   static const int _pageSize = 8;

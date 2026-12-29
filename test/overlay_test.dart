@@ -54,6 +54,8 @@ void main() {
         'currentProfitEx': 100,
         'totalProfitEx': 200,
         'perHourEx': 300,
+        'kills': [9, 9, 9, 9],
+        'currentKills': [5, 6, 7, 8],
       },
     });
     final theme = buildForuiTheme(true);
@@ -89,6 +91,11 @@ void main() {
     expect(find.text('¥0.20'), findsOneWidget);
     expect(find.text('¥0.40'), findsOneWidget);
     expect(find.text('¥0.60'), findsOneWidget);
+    // The overlay counts the current map's kills, not the session's.
+    for (final count in ['5', '6', '7', '8']) {
+      expect(find.text(count), findsOneWidget);
+    }
+    expect(find.text('9'), findsNothing);
     expect(find.byType(Divider), findsOneWidget);
     controller.dispose();
   });

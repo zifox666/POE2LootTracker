@@ -665,6 +665,7 @@ Map<String, dynamic> snapshotToJson(TrackerSnapshot value) => {
   'divineRate': value.divineRate,
   'mapCount': value.mapCount,
   'kills': value.kills,
+  'currentKills': value.currentKills,
   'loot': value.loot
       .map(
         (e) => {

@@ -266,6 +266,7 @@ internal sealed partial class LootTrackerEngine : IDisposable
             this.priceCache.DivineToExaltedRate,
             this.runs.Count,
             sessionKills,
+            this.current == null ? new int[4] : PartyMerge.Kills(this.current),
             currentLoot,
             recentPickups,
             mapSummaries,
@@ -577,10 +578,6 @@ internal sealed partial class LootTrackerEngine : IDisposable
                 var preset = ResolveCostPreset(this.settings.CostPresets, name);
                 ApplyCostPreset(this.current, preset, this.priceCache.DivineToExaltedRate);
                 this.runs.Add(this.current);
-                while (this.runs.Count > 100)
-                {
-                    this.runs.RemoveAt(0);
-                }
             }
             else
             {
