@@ -46,7 +46,11 @@ internal sealed partial class LootTrackerEngine : IDisposable
     private readonly Dictionary<string, double> manualPricesEx = new(StringComparer.Ordinal);
     private readonly List<MapRun> runs = new();
     private readonly List<RecentPickup> recentPickups = new();
-    private readonly Dictionary<uint, MonsterTally> monsterTallies = new();
+    /// The lifetime kill count each player's stats carry. GameStats still lists it one lower, under
+    /// character_kill_count: the game's later patches have shifted the numbers since.
+    private const GameStats CharacterKillCount = (GameStats)15017;
+
+    private readonly KillCounter killCounter = new();
     private readonly string leagueCachePath = Path.Combine(AppSettings.CacheDirectory, "leagues.json");
 
     private DateTime sessionStartUtc = DateTime.UtcNow;
@@ -54,7 +58,7 @@ internal sealed partial class LootTrackerEngine : IDisposable
     private DateTime? pauseStartedUtc;
     private DateTime? runStartUtc;
     private DateTime nextInventoryReadUtc;
-    private DateTime nextKillScanUtc;
+    private DateTime nextKillCounterReadUtc;
     private DateTime nextAutoSaveUtc;
     private DateTime nextPriceRefreshCheckUtc;
     private DateTime nextLeagueRefreshCheckUtc;
@@ -286,6 +290,7 @@ internal sealed partial class LootTrackerEngine : IDisposable
         }
 
         this.BankActiveTime(DateTime.UtcNow);
+        this.SettleKills(DateTime.UtcNow);
         this.ArchiveSession();
         this.IgnoreRecordedShares();
         this.runs.Clear();
@@ -296,7 +301,6 @@ internal sealed partial class LootTrackerEngine : IDisposable
         this.baselinePending = false;
         this.liveLegDelta.Clear();
         this.recentPickups.Clear();
-        this.monsterTallies.Clear();
         this.lastZoneHash = string.Empty;
         this.safeZoneEnteredUtc = null;
         this.sessionStartUtc = DateTime.UtcNow;
@@ -553,6 +557,7 @@ internal sealed partial class LootTrackerEngine : IDisposable
         bool wasOnMap = this.onMap;
         this.onMap = isMap;
         var now = DateTime.UtcNow;
+        this.SettleKills(now);
 
         if (isMap)
         {
@@ -590,7 +595,6 @@ internal sealed partial class LootTrackerEngine : IDisposable
             this.previousInventory = null;
             this.baselinePending = true;
             this.liveLegDelta.Clear();
-            this.monsterTallies.Clear();
         }
         else if (this.current != null)
         {
@@ -626,6 +630,7 @@ internal sealed partial class LootTrackerEngine : IDisposable
         if (this.onMap)
         {
             this.BankActiveTime(now);
+            this.SettleKills(now);
             if (this.current != null)
             {
                 MergeInto(this.current.Gained, this.liveLegDelta);
@@ -728,53 +733,80 @@ internal sealed partial class LootTrackerEngine : IDisposable
         MergeInto(this.current!.Gained, Diff(snapshot, this.baseline!));
     }
 
+    /// Records the kills of the map being left, or of the session being closed, and starts over.
+    private void SettleKills(DateTime now)
+    {
+        if (this.current != null)
+        {
+            this.killCounter.Flush(this.current.Kills, now);
+        }
+
+        this.killCounter.Reset();
+    }
+
     private void ScanKills()
     {
-        if (this.current == null || !this.onMap || DateTime.UtcNow < this.nextKillScanUtc)
+        if (this.current == null || !this.onMap)
         {
             return;
         }
 
-        this.nextKillScanUtc = DateTime.UtcNow.AddMilliseconds(150);
+        // Every tick: in a dense pack a monster can spawn and die within a few frames.
+        var now = DateTime.UtcNow;
+        bool readCounters = now >= this.nextKillCounterReadUtc;
+        if (readCounters)
+        {
+            this.nextKillCounterReadUtc = now.AddMilliseconds(50);
+        }
+
         foreach (var pair in Core.States.InGameStateObject.CurrentAreaInstance.AwakeEntities)
         {
             var entity = pair.Value;
-            if (!entity.IsValid || entity.EntityType != EntityTypes.Monster)
+            if (!entity.IsValid)
             {
                 continue;
             }
 
-            bool dead = entity.EntityState == EntityStates.Useless;
-            if (this.monsterTallies.TryGetValue(entity.Id, out var tally))
+            if (entity.EntityType == EntityTypes.Player)
             {
-                if (!tally.Tallied)
+                if (readCounters &&
+                    entity.TryGetComponent<Stats>(out var stats, false) &&
+                    stats.StatsChangedByBuffAndActions.TryGetValue(CharacterKillCount, out int count) &&
+                    count >= 0)
                 {
-                    if (!dead)
-                    {
-                        tally.SeenAlive = true;
-                    }
-                    else if (tally.SeenAlive)
-                    {
-                        this.current.Kills[tally.RarityIndex]++;
-                        tally.Tallied = true;
-                    }
+                    this.killCounter.ObserveCounter(entity.Id, count, now);
                 }
 
                 continue;
             }
 
-            if (entity.EntityState is EntityStates.MonsterFriendly or EntityStates.PinnacleBossHidden ||
-                !entity.TryGetComponent<ObjectMagicProperties>(out var properties, true))
+            if (entity.EntityType != EntityTypes.Monster)
             {
                 continue;
             }
 
-            int rarity = (int)properties.Rarity;
-            if (rarity is >= 0 and <= 3)
+            if (entity.EntityState is EntityStates.MonsterFriendly or EntityStates.PinnacleBossHidden)
             {
-                this.monsterTallies[entity.Id] = new MonsterTally(rarity, !dead);
+                this.killCounter.Forget(entity.Id);
+                continue;
             }
+
+            int rarity = 0;
+            if (!this.killCounter.Knows(entity.Id))
+            {
+                if (!entity.TryGetComponent<ObjectMagicProperties>(out var properties, true) ||
+                    (int)properties.Rarity is < 0 or > 3)
+                {
+                    continue;
+                }
+
+                rarity = (int)properties.Rarity;
+            }
+
+            this.killCounter.ObserveMonster(entity.Id, rarity, entity.EntityState == EntityStates.Useless, now);
         }
+
+        this.killCounter.EndFrame(this.current.Kills, now);
     }
 
     private Dictionary<string, long> CurrentGainedLive()
@@ -1762,13 +1794,6 @@ internal sealed partial class LootTrackerEngine : IDisposable
     {
         int index = path.LastIndexOf('/');
         return index >= 0 && index < path.Length - 1 ? path[(index + 1)..] : path;
-    }
-
-    private sealed class MonsterTally(int rarityIndex, bool seenAlive)
-    {
-        public int RarityIndex { get; } = rarityIndex;
-        public bool SeenAlive { get; set; } = seenAlive;
-        public bool Tallied { get; set; }
     }
 
     internal sealed record RecentPickup(string Key, long Count, DateTime PickedUpUtc, string Player = "");
