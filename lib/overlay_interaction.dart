@@ -42,6 +42,19 @@ class OverlayInteraction {
   Future<void> refreshRenderSurface() =>
       _channel.invokeMethod<void>('refreshRenderSurface');
 
+  /// Puts the window over [area] of the desktop, in physical pixels, and shows it on top.
+  ///
+  /// The window lets every click through and is never activated, so the game keeps the focus.
+  Future<void> placeOver(Rect area) =>
+      _channel.invokeMethod<void>('placeOver', <String, dynamic>{
+        'x': area.left.round(),
+        'y': area.top.round(),
+        'width': area.width.round(),
+        'height': area.height.round(),
+      });
+
+  Future<void> hideWindow() => _channel.invokeMethod<void>('hideWindow');
+
   /// Shows this engine's own native window and confirms that Windows considers it visible.
   ///
   /// The owner waits for this acknowledgement before hiding the main window. This prevents a

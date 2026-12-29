@@ -9,6 +9,7 @@ import '../l10n/app_localizations.dart';
 import '../overlay_window.dart' show overlayWindowStyle;
 import '../update_service.dart';
 import '../widgets/common.dart';
+import '../widgets/setting_rows.dart';
 
 enum _SettingsCategory {
   general,
@@ -230,8 +231,8 @@ class _SettingsTabState extends State<SettingsTab> {
                 l.applicationBehavior,
                 l.closeBehavior,
               ]))
-                _group(context, l.generalSettings, [
-                  _choice(
+                settingGroup(context, l.generalSettings, [
+                  settingChoice(
                     context,
                     l.language,
                     settings['language']?.toString() == 'zh'
@@ -242,7 +243,7 @@ class _SettingsTabState extends State<SettingsTab> {
                     {'': l.systemDefault, 'en': l.english, 'zh': l.chinese},
                     (value) => controller.updateSettings({'language': value}),
                   ),
-                  _choice(
+                  settingChoice(
                     context,
                     l.theme,
                     settings['themeMode']?.toString() ?? 'dark',
@@ -253,15 +254,15 @@ class _SettingsTabState extends State<SettingsTab> {
                     },
                     (value) => controller.updateSettings({'themeMode': value}),
                   ),
-                  _subheading(context, l.gameSettings),
-                  _choice(
+                  settingSubheading(context, l.gameSettings),
+                  settingChoice(
                     context,
                     l.league,
                     settings['league']?.toString() ?? 'Standard',
                     {for (final league in controller.leagues) league: league},
                     (value) => controller.updateSettings({'league': value}),
                   ),
-                  _choice(
+                  settingChoice(
                     context,
                     l.priceRefresh,
                     '${settings['priceCacheMinutes'] ?? 30}',
@@ -273,7 +274,7 @@ class _SettingsTabState extends State<SettingsTab> {
                       'priceCacheMinutes': int.parse(value),
                     }),
                   ),
-                  _choice(
+                  settingChoice(
                     context,
                     l.rmbPriceSource,
                     controller.rmbPriceSource,
@@ -286,7 +287,7 @@ class _SettingsTabState extends State<SettingsTab> {
                   ),
                   if (controller.rmbPriceSource == 'custom')
                     _CustomPriceServer(controller: controller),
-                  _subheading(context, l.typographySettings),
+                  settingSubheading(context, l.typographySettings),
                   _scaleSlider(
                     context,
                     l.mainFontSize,
@@ -294,8 +295,8 @@ class _SettingsTabState extends State<SettingsTab> {
                     (value) =>
                         controller.updateSettings({'mainFontScale': value}),
                   ),
-                  _subheading(context, l.applicationBehavior),
-                  _choice(
+                  settingSubheading(context, l.applicationBehavior),
+                  settingChoice(
                     context,
                     l.closeBehavior,
                     settings['closeAction']?.toString() ?? '',
@@ -330,8 +331,8 @@ class _SettingsTabState extends State<SettingsTab> {
                 l.minimalFontSize,
                 l.showOverlay,
               ])) ...[
-                _group(context, l.overlayMode, [
-                  _choice(
+                settingGroup(context, l.overlayMode, [
+                  settingChoice(
                     context,
                     l.overlayMode,
                     settings['overlayMode']?.toString() ?? 'floating',
@@ -339,8 +340,8 @@ class _SettingsTabState extends State<SettingsTab> {
                     (value) =>
                         controller.updateSettings({'overlayMode': value}),
                   ),
-                  _subheading(context, l.windowBehavior),
-                  _choice(
+                  settingSubheading(context, l.windowBehavior),
+                  settingChoice(
                     context,
                     l.windowAppearance,
                     overlayWindowStyle(settings['overlayWindowStyle']),
@@ -349,22 +350,22 @@ class _SettingsTabState extends State<SettingsTab> {
                       'overlayWindowStyle': value,
                     }),
                   ),
-                  _toggle(
+                  settingToggle(
                     context,
                     l.alwaysOnTop,
                     settings['alwaysOnTop'] as bool? ?? true,
                     (value) =>
                         controller.updateSettings({'alwaysOnTop': value}),
                   ),
-                  _toggle(
+                  settingToggle(
                     context,
                     l.clickThrough,
                     settings['clickThrough'] as bool? ?? false,
                     (value) =>
                         controller.updateSettings({'clickThrough': value}),
                   ),
-                  _subheading(context, l.appearanceSettings),
-                  _toggle(
+                  settingSubheading(context, l.appearanceSettings),
+                  settingToggle(
                     context,
                     l.frostedGlass,
                     frostedGlass,
@@ -414,7 +415,7 @@ class _SettingsTabState extends State<SettingsTab> {
                     (value) =>
                         controller.updateSettings({'textOpacity': value}),
                   ),
-                  _toggle(
+                  settingToggle(
                     context,
                     l.transparentOverlayBorder,
                     settings['transparentOverlayBorder'] as bool? ?? false,
@@ -422,7 +423,7 @@ class _SettingsTabState extends State<SettingsTab> {
                       'transparentOverlayBorder': value,
                     }),
                   ),
-                  _subheading(context, l.typographySettings),
+                  settingSubheading(context, l.typographySettings),
                   _scaleSlider(
                     context,
                     l.floatingFontSize,
@@ -464,8 +465,8 @@ class _SettingsTabState extends State<SettingsTab> {
                 l.pickupDisplayDuration,
                 l.previewPickupNotifications,
               ]))
-                _group(context, l.notificationSettings, [
-                  _toggle(
+                settingGroup(context, l.notificationSettings, [
+                  settingToggle(
                     context,
                     l.pickupNotifications,
                     settings['pickupToastsEnabled'] as bool? ?? true,
@@ -473,7 +474,7 @@ class _SettingsTabState extends State<SettingsTab> {
                       'pickupToastsEnabled': value,
                     }),
                   ),
-                  _choice(
+                  settingChoice(
                     context,
                     l.maxVisiblePickups,
                     '${settings['pickupToastMaxVisible'] ?? 3}',
@@ -485,7 +486,7 @@ class _SettingsTabState extends State<SettingsTab> {
                       'pickupToastMaxVisible': int.parse(value),
                     }),
                   ),
-                  _choice(
+                  settingChoice(
                     context,
                     l.pickupDisplayDuration,
                     '${settings['pickupToastDurationSeconds'] ?? 2.5}',
@@ -515,7 +516,7 @@ class _SettingsTabState extends State<SettingsTab> {
                 l.newSession,
                 l.confirmNewSession,
               ]))
-                _group(context, l.tracking, [
+                settingGroup(context, l.tracking, [
                   Row(
                     children: [
                       Expanded(
@@ -549,7 +550,7 @@ class _SettingsTabState extends State<SettingsTab> {
                       ),
                     ],
                   ),
-                  _toggle(
+                  settingToggle(
                     context,
                     l.confirmNewSession,
                     settings['confirmNewSession'] as bool? ?? true,
@@ -563,7 +564,7 @@ class _SettingsTabState extends State<SettingsTab> {
                 l.resetDatabase,
                 l.resetDatabaseHint,
               ]))
-                _group(context, l.databaseManagement, [
+                settingGroup(context, l.databaseManagement, [
                   Row(
                     children: [
                       Expanded(
@@ -599,8 +600,8 @@ class _SettingsTabState extends State<SettingsTab> {
                 l.checkForUpdates,
                 l.forceOverwriteUpdate,
               ]))
-                _group(context, l.updates, [
-                  _choice(
+                settingGroup(context, l.updates, [
+                  settingChoice(
                     context,
                     l.updateSource,
                     controller.updateSource,
@@ -719,94 +720,6 @@ class _SettingsTabState extends State<SettingsTab> {
       ],
     );
   }
-
-  Widget _group(BuildContext context, String title, List<Widget> children) =>
-      Padding(
-        padding: const EdgeInsets.only(bottom: 16),
-        child: AppCard(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              SectionTitle(title),
-              const SizedBox(height: 8),
-              ...children,
-            ],
-          ),
-        ),
-      );
-
-  Widget _subheading(BuildContext context, String label) => Padding(
-    padding: const EdgeInsets.only(top: 14, bottom: 4),
-    child: Text(
-      label,
-      style: TextStyle(
-        color: context.colors.mutedForeground,
-        fontSize: 12,
-        fontWeight: FontWeight.w600,
-      ),
-    ),
-  );
-
-  Widget _toggle(
-    BuildContext context,
-    String label,
-    bool value,
-    ValueChanged<bool> onChanged,
-  ) => Padding(
-    padding: const EdgeInsets.symmetric(vertical: 9),
-    child: Row(
-      children: [
-        Expanded(child: Text(label)),
-        FSwitch(value: value, onChange: onChanged),
-      ],
-    ),
-  );
-
-  Widget _choice(
-    BuildContext context,
-    String label,
-    String value,
-    Map<String, String> choices,
-    ValueChanged<String> onChanged,
-  ) => Padding(
-    padding: const EdgeInsets.symmetric(vertical: 8),
-    child: Row(
-      children: [
-        Expanded(child: Text(label)),
-        SizedBox(
-          width: 260,
-          child: Container(
-            height: 40,
-            padding: const EdgeInsets.symmetric(horizontal: 12),
-            decoration: BoxDecoration(
-              color: context.colors.background,
-              border: Border.all(color: context.colors.border),
-              borderRadius: BorderRadius.circular(8),
-            ),
-            child: DropdownButtonHideUnderline(
-              child: DropdownButton<String>(
-                value: choices.containsKey(value) ? value : choices.keys.first,
-                isExpanded: true,
-                dropdownColor: context.colors.card,
-                icon: const AppSvg('chevron_down', size: 16),
-                items: choices.entries
-                    .map(
-                      (entry) => DropdownMenuItem(
-                        value: entry.key,
-                        child: Text(entry.value),
-                      ),
-                    )
-                    .toList(),
-                onChanged: (next) {
-                  if (next != null) onChanged(next);
-                },
-              ),
-            ),
-          ),
-        ),
-      ],
-    ),
-  );
 
   Widget _slider(
     BuildContext context,

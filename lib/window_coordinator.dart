@@ -14,6 +14,10 @@ class WindowCoordinator {
   final AppController app;
   WindowController? overlayWindow;
   WindowController? recentLootWindow;
+  WindowController? slotPricesWindow;
+  Map<String, dynamic>? _pendingSlotPrices;
+  bool _sendingSlotPrices = false;
+  bool _slotPricesFailed = false;
   String? lastPresentedPickup;
   bool? pickupToastsEnabled;
 
@@ -28,6 +32,7 @@ class WindowCoordinator {
   Future<void> initialize() async {
     await currentWindow.setWindowMethodHandler(_handleCall);
     app.addListener(_forwardState);
+    app.slotPrices.addListener(_forwardSlotPrices);
   }
 
   /// Enters small-window mode: create-once, show the overlay, hand it the current state, then put
@@ -326,5 +331,62 @@ class WindowCoordinator {
     } catch (_) {}
   }
 
-  void dispose() => app.removeListener(_forwardState);
+  void _forwardSlotPrices() {
+    _pendingSlotPrices = {
+      ...app.slotPrices.value,
+      'language': app.locale.languageCode,
+    };
+    if (!_sendingSlotPrices) unawaited(_sendSlotPrices());
+  }
+
+  /// Delivers the newest labels, one at a time; anything older that is still waiting is dropped.
+  Future<void> _sendSlotPrices() async {
+    _sendingSlotPrices = true;
+    try {
+      var failures = 0;
+      while (_pendingSlotPrices != null && !_slotPricesFailed) {
+        final message = _pendingSlotPrices!;
+        _pendingSlotPrices = null;
+        // The window costs a whole Flutter engine, so it waits for the first label.
+        if (slotPricesWindow == null && message['area'] == null) continue;
+        try {
+          final window = slotPricesWindow ??= await _createSlotPricesWindow();
+          await window.invokeMethod('slotPrices', message);
+          failures = 0;
+        } catch (error) {
+          // A new engine needs a moment before it listens.
+          if (slotPricesWindow == null || ++failures >= 50) {
+            _slotPricesFailed = true;
+            app.setError('slot prices: $error');
+            return;
+          }
+          _pendingSlotPrices ??= message;
+          await Future<void>.delayed(const Duration(milliseconds: 100));
+        }
+      }
+    } finally {
+      _sendingSlotPrices = false;
+    }
+  }
+
+  Future<WindowController> _createSlotPricesWindow() async {
+    final window = await WindowController.create(
+      WindowConfiguration(
+        arguments: jsonEncode({
+          'kind': 'slotPrices',
+          'ownerId': currentWindow.windowId,
+        }),
+        hiddenAtLaunch: true,
+      ),
+    );
+    if (window.windowId.isEmpty) {
+      throw StateError('the slot price window was not created');
+    }
+    return window;
+  }
+
+  void dispose() {
+    app.removeListener(_forwardState);
+    app.slotPrices.removeListener(_forwardSlotPrices);
+  }
 }

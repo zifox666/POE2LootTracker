@@ -1,6 +1,8 @@
 using System.Diagnostics;
+using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.Json;
+using LootTracker.App.MapPricing;
 
 namespace LootTracker.App;
 
@@ -13,6 +15,9 @@ internal static class Program
         // as "默认" into mojibake before the settings store ever receives them.
         Console.InputEncoding = Encoding.UTF8;
         Console.OutputEncoding = Encoding.UTF8;
+
+        // The price labels need the game window and the cursor in physical pixels.
+        SetProcessDpiAwarenessContext(PerMonitorAwareV2);
 
         try
         {
@@ -43,6 +48,12 @@ internal static class Program
             return 1;
         }
     }
+
+    private static readonly IntPtr PerMonitorAwareV2 = new(-4);
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool SetProcessDpiAwarenessContext(IntPtr context);
 }
 
 internal sealed class HostServer
@@ -51,12 +62,14 @@ internal sealed class HostServer
     private readonly LootTrackerEngine engine;
     private readonly AppSettings settings;
     private readonly SqliteStore store;
+    private readonly SlotPricer slotPricer;
     private readonly object engineGate = new();
     private readonly object outputGate = new();
     private MemoryOffsetProfile? pendingOffsets;
     private DateTime nextSnapshotUtc;
     private DateTime nextPendingValidationUtc;
     private DateTime nextScreenCaptureCheckUtc;
+    private DateTime nextSlotPricingUtc;
     private bool? screenCaptureActive;
 
     public HostServer(GameHost game, LootTrackerEngine engine, AppSettings settings, SqliteStore store)
@@ -65,6 +78,8 @@ internal sealed class HostServer
         this.engine = engine;
         this.settings = settings;
         this.store = store;
+        slotPricer = new SlotPricer(engine, settings, AppSettings.CacheDirectory, ItemNameResolver.LoadBaseNames(
+            Path.Combine(AppContext.BaseDirectory, "Localization", "tablet-mods.zh-CN.json"), Console.Error.WriteLine));
         var pendingJson = store.GetSetting("pending_offsets");
         if (!string.IsNullOrWhiteSpace(pendingJson))
         {
@@ -118,6 +133,7 @@ internal sealed class HostServer
                         nextPendingValidationUtc = now.AddSeconds(1);
                         ValidatePendingOffsets();
                     }
+                    if (now >= nextSlotPricingUtc) PriceSlots(now);
                 }
                 if (now >= nextScreenCaptureCheckUtc)
                 {
@@ -135,6 +151,22 @@ internal sealed class HostServer
                 Send("hostError", new { code = "tracking_tick_failed", message = exception.Message });
             }
             await Task.Delay(16, cancellationToken);
+        }
+    }
+
+    /// The labels are an extra: a failure hides them for a while and never reaches the tracking error.
+    private void PriceSlots(DateTime now)
+    {
+        nextSlotPricingUtc = now.AddMilliseconds(33);
+        try
+        {
+            if (slotPricer.Update() is { } overlay) Send("slotPrices", overlay);
+        }
+        catch (Exception exception)
+        {
+            nextSlotPricingUtc = now.AddSeconds(5);
+            Console.Error.WriteLine($"Slot pricing failed: {exception.Message}");
+            Send("slotPrices", slotPricer.Reset());
         }
     }
 

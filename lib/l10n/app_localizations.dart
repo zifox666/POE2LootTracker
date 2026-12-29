@@ -1669,6 +1669,210 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Cannot reach the party server'**
   String get partyErrorConnection;
+
+  /// No description provided for @mapPricing.
+  ///
+  /// In en, this message translates to:
+  /// **'Waystones & tablets'**
+  String get mapPricing;
+
+  /// No description provided for @priceWaystones.
+  ///
+  /// In en, this message translates to:
+  /// **'Waystone prices'**
+  String get priceWaystones;
+
+  /// No description provided for @priceTablets.
+  ///
+  /// In en, this message translates to:
+  /// **'Tablet prices'**
+  String get priceTablets;
+
+  /// No description provided for @junkBelow.
+  ///
+  /// In en, this message translates to:
+  /// **'Junk below'**
+  String get junkBelow;
+
+  /// No description provided for @craftAdvice.
+  ///
+  /// In en, this message translates to:
+  /// **'Crafting advice'**
+  String get craftAdvice;
+
+  /// No description provided for @craftMinProfit.
+  ///
+  /// In en, this message translates to:
+  /// **'Min profit'**
+  String get craftMinProfit;
+
+  /// No description provided for @waystoneCountsFrom.
+  ///
+  /// In en, this message translates to:
+  /// **'Counts from'**
+  String get waystoneCountsFrom;
+
+  /// No description provided for @slotJunk.
+  ///
+  /// In en, this message translates to:
+  /// **'Junk'**
+  String get slotJunk;
+
+  /// No description provided for @craftTransmute.
+  ///
+  /// In en, this message translates to:
+  /// **'Transmutation'**
+  String get craftTransmute;
+
+  /// No description provided for @craftAugment.
+  ///
+  /// In en, this message translates to:
+  /// **'Augmentation'**
+  String get craftAugment;
+
+  /// No description provided for @craftAlchemy.
+  ///
+  /// In en, this message translates to:
+  /// **'Alchemy'**
+  String get craftAlchemy;
+
+  /// No description provided for @craftRegalExalt.
+  ///
+  /// In en, this message translates to:
+  /// **'Regal + Exalted'**
+  String get craftRegalExalt;
+
+  /// No description provided for @craftExalt.
+  ///
+  /// In en, this message translates to:
+  /// **'Exalted'**
+  String get craftExalt;
+
+  /// No description provided for @craftChaos.
+  ///
+  /// In en, this message translates to:
+  /// **'Chaos'**
+  String get craftChaos;
+
+  /// No description provided for @craftSell.
+  ///
+  /// In en, this message translates to:
+  /// **'Sell as is'**
+  String get craftSell;
+
+  /// No description provided for @craftTransmuteShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Tr'**
+  String get craftTransmuteShort;
+
+  /// No description provided for @craftAugmentShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Au'**
+  String get craftAugmentShort;
+
+  /// No description provided for @craftAlchemyShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Al'**
+  String get craftAlchemyShort;
+
+  /// No description provided for @craftRegalExaltShort.
+  ///
+  /// In en, this message translates to:
+  /// **'R+E'**
+  String get craftRegalExaltShort;
+
+  /// No description provided for @craftExaltShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Ex'**
+  String get craftExaltShort;
+
+  /// No description provided for @craftChaosShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Ch'**
+  String get craftChaosShort;
+
+  /// No description provided for @waystoneEffectiveness.
+  ///
+  /// In en, this message translates to:
+  /// **'Monster effectiveness'**
+  String get waystoneEffectiveness;
+
+  /// No description provided for @waystoneMonsterRarity.
+  ///
+  /// In en, this message translates to:
+  /// **'Monster rarity'**
+  String get waystoneMonsterRarity;
+
+  /// No description provided for @waystoneItemRarity.
+  ///
+  /// In en, this message translates to:
+  /// **'Item rarity'**
+  String get waystoneItemRarity;
+
+  /// No description provided for @waystonePackSize.
+  ///
+  /// In en, this message translates to:
+  /// **'Pack size'**
+  String get waystonePackSize;
+
+  /// No description provided for @waystoneDropChance.
+  ///
+  /// In en, this message translates to:
+  /// **'Waystone drop chance'**
+  String get waystoneDropChance;
+
+  /// No description provided for @waystonePlain.
+  ///
+  /// In en, this message translates to:
+  /// **'Not corrupted'**
+  String get waystonePlain;
+
+  /// No description provided for @waystoneCorrupted.
+  ///
+  /// In en, this message translates to:
+  /// **'Corrupted'**
+  String get waystoneCorrupted;
+
+  /// No description provided for @waystoneTotalValue.
+  ///
+  /// In en, this message translates to:
+  /// **'Waystone value'**
+  String get waystoneTotalValue;
+
+  /// No description provided for @tabletTotalValue.
+  ///
+  /// In en, this message translates to:
+  /// **'Tablet value'**
+  String get tabletTotalValue;
+
+  /// No description provided for @craftExpectedProfit.
+  ///
+  /// In en, this message translates to:
+  /// **'Expected profit'**
+  String get craftExpectedProfit;
+
+  /// No description provided for @craftSellsNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Sells now for'**
+  String get craftSellsNow;
+
+  /// No description provided for @craftSellsAfter.
+  ///
+  /// In en, this message translates to:
+  /// **'Expected after crafting'**
+  String get craftSellsAfter;
+
+  /// No description provided for @craftOrbCost.
+  ///
+  /// In en, this message translates to:
+  /// **'Expected orb cost'**
+  String get craftOrbCost;
 }
 
 class _AppLocalizationsDelegate

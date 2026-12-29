@@ -63,6 +63,10 @@ class AppController extends ChangeNotifier {
   bool databaseCorrupted = false;
   bool loading = true;
   bool screenCaptureActive = false;
+
+  /// The host's latest price labels. Kept apart from this notifier: they follow the cursor, and
+  /// must not rebuild the main window.
+  final slotPrices = ValueNotifier<Map<String, dynamic>>(const {});
   UpdatePhase updatePhase = UpdatePhase.idle;
   UpdateRelease? availableUpdate;
   String? updateError;
@@ -487,7 +491,14 @@ class AppController extends ChangeNotifier {
     'divineRmbPrice': divineRmbPrice,
   };
 
+  @visibleForTesting
+  void handleHostEvent(Map<String, dynamic> event) => _handleEvent(event);
+
   void _handleEvent(Map<String, dynamic> event) {
+    if (event['type'] == 'slotPrices') {
+      slotPrices.value = _asMap(event['payload']);
+      return;
+    }
     if (event['type'] == 'trackerSnapshot') {
       // Keep every snapshot -- only the notification is rate-limited. The host pushes one every
       // 250 ms (tracker_host/Program.cs), and each push used to notify, which rebuilt the entire
@@ -523,6 +534,9 @@ class AppController extends ChangeNotifier {
           _asMap(event['payload'])['active'] as bool? ?? false;
     }
     if (event['type'] == 'hostError') {
+      if (_asMap(event['payload'])['code'] == 'host_exited') {
+        slotPrices.value = const {};
+      }
       final message = _asMap(event['payload'])['message']?.toString() ?? '';
       databaseCorrupted = databaseCorrupted || _isDatabaseCorruption(message);
       error = message;
@@ -590,6 +604,7 @@ class AppController extends ChangeNotifier {
     _onlinePlayersTimer?.cancel();
     _qiandaoPriceTimer?.cancel();
     party.dispose();
+    slotPrices.dispose();
     if (startHost) unawaited(host.dispose());
     updateService.close();
     steamStatsService.close();
@@ -623,6 +638,13 @@ const defaultSettings = <String, dynamic>{
   'pickupToastsEnabled': true,
   'pickupToastMaxVisible': 3,
   'pickupToastDurationSeconds': 2.5,
+  'priceWaystones': true,
+  'priceTablets': true,
+  'junkBelowChaos': 1.0,
+  'showCraftAdvice': true,
+  'craftMinProfit': 0.5,
+  // Monster effectiveness, monster rarity, item rarity, pack size, waystone drop chance.
+  'waystonePriceFrom': [20, 30, 30, 30, 110],
   'themeMode': 'dark',
   'themeModeConfigured': true,
   'language': '',

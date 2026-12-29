@@ -53,6 +53,11 @@ void main() {
     expect(find.text('创建队伍'), findsOneWidget);
     await tester.tapAt(const Offset(4, 4));
     await tester.pumpAndSettle();
+    await tester.tap(find.text('地图与碑牌'));
+    await tester.pumpAndSettle();
+    expect(find.text('地图标价'), findsWidgets);
+    expect(find.text('制作建议'), findsOneWidget);
+    expect(tester.takeException(), isNull);
     await tester.tap(find.text('成本设置'));
     await tester.pumpAndSettle();
     expect(find.text('添加成本'), findsOneWidget);

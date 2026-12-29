@@ -14,6 +14,7 @@ import 'overlay_window.dart';
 import 'recent_loot_window.dart';
 import 'screens/main_shell.dart';
 import 'screens/welcome_screen.dart';
+import 'slot_prices_window.dart';
 import 'system_proxy.dart';
 import 'window_coordinator.dart';
 import 'windows_runtime.dart';
@@ -67,6 +68,12 @@ Future<void> main(List<String> args) async {
         ownerId: arguments['ownerId'] as String? ?? '',
       ),
     );
+    return;
+  }
+
+  if (arguments['kind'] == 'slotPrices') {
+    await configureSlotPricesWindow();
+    _runWithoutSemantics(SlotPricesApplication(currentWindow: currentWindow));
     return;
   }
 

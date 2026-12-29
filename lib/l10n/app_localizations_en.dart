@@ -842,4 +842,106 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get partyErrorConnection => 'Cannot reach the party server';
+
+  @override
+  String get mapPricing => 'Waystones & tablets';
+
+  @override
+  String get priceWaystones => 'Waystone prices';
+
+  @override
+  String get priceTablets => 'Tablet prices';
+
+  @override
+  String get junkBelow => 'Junk below';
+
+  @override
+  String get craftAdvice => 'Crafting advice';
+
+  @override
+  String get craftMinProfit => 'Min profit';
+
+  @override
+  String get waystoneCountsFrom => 'Counts from';
+
+  @override
+  String get slotJunk => 'Junk';
+
+  @override
+  String get craftTransmute => 'Transmutation';
+
+  @override
+  String get craftAugment => 'Augmentation';
+
+  @override
+  String get craftAlchemy => 'Alchemy';
+
+  @override
+  String get craftRegalExalt => 'Regal + Exalted';
+
+  @override
+  String get craftExalt => 'Exalted';
+
+  @override
+  String get craftChaos => 'Chaos';
+
+  @override
+  String get craftSell => 'Sell as is';
+
+  @override
+  String get craftTransmuteShort => 'Tr';
+
+  @override
+  String get craftAugmentShort => 'Au';
+
+  @override
+  String get craftAlchemyShort => 'Al';
+
+  @override
+  String get craftRegalExaltShort => 'R+E';
+
+  @override
+  String get craftExaltShort => 'Ex';
+
+  @override
+  String get craftChaosShort => 'Ch';
+
+  @override
+  String get waystoneEffectiveness => 'Monster effectiveness';
+
+  @override
+  String get waystoneMonsterRarity => 'Monster rarity';
+
+  @override
+  String get waystoneItemRarity => 'Item rarity';
+
+  @override
+  String get waystonePackSize => 'Pack size';
+
+  @override
+  String get waystoneDropChance => 'Waystone drop chance';
+
+  @override
+  String get waystonePlain => 'Not corrupted';
+
+  @override
+  String get waystoneCorrupted => 'Corrupted';
+
+  @override
+  String get waystoneTotalValue => 'Waystone value';
+
+  @override
+  String get tabletTotalValue => 'Tablet value';
+
+  @override
+  String get craftExpectedProfit => 'Expected profit';
+
+  @override
+  String get craftSellsNow => 'Sells now for';
+
+  @override
+  String get craftSellsAfter => 'Expected after crafting';
+
+  @override
+  String get craftOrbCost => 'Expected orb cost';
 }

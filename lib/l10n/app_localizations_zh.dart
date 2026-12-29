@@ -825,4 +825,106 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get partyErrorConnection => '无法连接组队服务器';
+
+  @override
+  String get mapPricing => '地图与碑牌';
+
+  @override
+  String get priceWaystones => '地图标价';
+
+  @override
+  String get priceTablets => '碑牌标价';
+
+  @override
+  String get junkBelow => '低于此价标废';
+
+  @override
+  String get craftAdvice => '制作建议';
+
+  @override
+  String get craftMinProfit => '最低利润';
+
+  @override
+  String get waystoneCountsFrom => '起算值';
+
+  @override
+  String get slotJunk => '废';
+
+  @override
+  String get craftTransmute => '蜕变石';
+
+  @override
+  String get craftAugment => '增幅石';
+
+  @override
+  String get craftAlchemy => '点金石';
+
+  @override
+  String get craftRegalExalt => '富豪石＋崇高石';
+
+  @override
+  String get craftExalt => '崇高石';
+
+  @override
+  String get craftChaos => '混沌石';
+
+  @override
+  String get craftSell => '直接卖';
+
+  @override
+  String get craftTransmuteShort => '蜕';
+
+  @override
+  String get craftAugmentShort => '增';
+
+  @override
+  String get craftAlchemyShort => '点';
+
+  @override
+  String get craftRegalExaltShort => '富崇';
+
+  @override
+  String get craftExaltShort => '崇';
+
+  @override
+  String get craftChaosShort => '混';
+
+  @override
+  String get waystoneEffectiveness => '怪物效用';
+
+  @override
+  String get waystoneMonsterRarity => '怪物稀有度';
+
+  @override
+  String get waystoneItemRarity => '物品稀有度';
+
+  @override
+  String get waystonePackSize => '怪群大小';
+
+  @override
+  String get waystoneDropChance => '换界石掉率';
+
+  @override
+  String get waystonePlain => '未腐化';
+
+  @override
+  String get waystoneCorrupted => '已腐化';
+
+  @override
+  String get waystoneTotalValue => '地图总价值';
+
+  @override
+  String get tabletTotalValue => '碑牌总价值';
+
+  @override
+  String get craftExpectedProfit => '预期利润';
+
+  @override
+  String get craftSellsNow => '现在可卖';
+
+  @override
+  String get craftSellsAfter => '做完预计可卖';
+
+  @override
+  String get craftOrbCost => '预计通货花费';
 }

@@ -148,6 +148,27 @@ class OverlayInteractionPlugin : public flutter::Plugin {
       return;
     }
 
+    if (call.method_name() == "placeOver") {
+      const auto* arguments =
+          std::get_if<flutter::EncodableMap>(call.arguments());
+      if (arguments == nullptr) {
+        result->Error("bad-arguments", "placeOver expects a map");
+        return;
+      }
+      PlaceOver(static_cast<int>(Number(*arguments, "x")),
+                static_cast<int>(Number(*arguments, "y")),
+                static_cast<int>(Number(*arguments, "width")),
+                static_cast<int>(Number(*arguments, "height")));
+      result->Success(flutter::EncodableValue(true));
+      return;
+    }
+
+    if (call.method_name() == "hideWindow") {
+      ::ShowWindow(window_, SW_HIDE);
+      result->Success(flutter::EncodableValue(true));
+      return;
+    }
+
     if (call.method_name() == "refreshRenderSurface") {
       HWND flutter_view = registrar_->GetView()->GetNativeWindow();
       RECT client{};
@@ -191,6 +212,30 @@ class OverlayInteractionPlugin : public flutter::Plugin {
       return 0;
     }
     return std::nullopt;
+  }
+
+  // Covers an area of the desktop, given in physical pixels, without taking the focus or any click.
+  void PlaceOver(int x, int y, int width, int height) {
+    const LONG_PTR style = ::GetWindowLongPtr(window_, GWL_EXSTYLE);
+    ::SetWindowLongPtr(window_, GWL_EXSTYLE,
+                       (style & ~WS_EX_APPWINDOW) | WS_EX_TRANSPARENT |
+                           WS_EX_LAYERED | WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW);
+    ::SetLayeredWindowAttributes(window_, 0, 255, LWA_ALPHA);
+    transparent_ = true;
+
+    const UINT flags = SWP_NOACTIVATE | SWP_NOOWNERZORDER;
+    ::SetWindowPos(window_, HWND_TOPMOST, x, y, width, height, flags);
+    // Moving to a monitor with another scale makes the window resize itself, so set it again.
+    ::SetWindowPos(window_, HWND_TOPMOST, x, y, width, height,
+                   flags | SWP_SHOWWINDOW);
+
+    HWND flutter_view = registrar_->GetView()->GetNativeWindow();
+    RECT client{};
+    if (flutter_view != nullptr && ::GetClientRect(window_, &client)) {
+      // See refreshRenderSurface.
+      ::MoveWindow(flutter_view, 0, 0, client.right + 1, client.bottom, TRUE);
+      ::MoveWindow(flutter_view, 0, 0, client.right, client.bottom, TRUE);
+    }
   }
 
   void UpdateTransparency() {

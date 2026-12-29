@@ -21,6 +21,18 @@ internal sealed class AppSettings
     public bool PickupToastsEnabled { get; set; } = true;
     public int PickupToastMaxVisible { get; set; } = 3;
     public double PickupToastDurationSeconds { get; set; } = 2.5;
+
+    /// Price labels on waystones and tablets in the open stash tab and the bag.
+    public bool PriceWaystones { get; set; } = true;
+    public bool PriceTablets { get; set; } = true;
+    public double JunkBelowChaos { get; set; } = 1;
+    public bool ShowCraftAdvice { get; set; } = true;
+    public double CraftMinProfit { get; set; } = 0.5;
+
+    /// Least values that count towards a waystone's price: monster effectiveness, monster rarity,
+    /// item rarity, pack size, waystone drop chance.
+    public int[] WaystonePriceFrom { get; set; } = DefaultWaystonePriceFrom();
+
     public string ThemeMode { get; set; } = "dark";
     // Mark newly created settings so older files that predate this flag are normalized once.
     public bool ThemeModeConfigured { get; set; } = true;
@@ -128,6 +140,12 @@ internal sealed class AppSettings
         PickupToastsEnabled = value.PickupToastsEnabled;
         PickupToastMaxVisible = value.PickupToastMaxVisible;
         PickupToastDurationSeconds = value.PickupToastDurationSeconds;
+        PriceWaystones = value.PriceWaystones;
+        PriceTablets = value.PriceTablets;
+        JunkBelowChaos = value.JunkBelowChaos;
+        ShowCraftAdvice = value.ShowCraftAdvice;
+        CraftMinProfit = value.CraftMinProfit;
+        WaystonePriceFrom = NormalizeWaystonePriceFrom(value.WaystonePriceFrom);
         ThemeMode = value.ThemeMode;
         ThemeModeConfigured = value.ThemeModeConfigured;
         Language = value.Language;
@@ -172,6 +190,12 @@ internal sealed class AppSettings
         PickupToastsEnabled = value.PickupToastsEnabled;
         PickupToastMaxVisible = value.PickupToastMaxVisible;
         PickupToastDurationSeconds = value.PickupToastDurationSeconds;
+        PriceWaystones = value.PriceWaystones;
+        PriceTablets = value.PriceTablets;
+        JunkBelowChaos = value.JunkBelowChaos;
+        ShowCraftAdvice = value.ShowCraftAdvice;
+        CraftMinProfit = value.CraftMinProfit;
+        WaystonePriceFrom = NormalizeWaystonePriceFrom(value.WaystonePriceFrom);
         ThemeMode = value.ThemeMode;
         ThemeModeConfigured = value.ThemeModeConfigured;
         RiskAcknowledged = value.RiskAcknowledged;
@@ -250,6 +274,9 @@ internal sealed class AppSettings
         MainFontScale = Math.Clamp(MainFontScale, 0.75, 1.5);
         PickupToastMaxVisible = Math.Clamp(PickupToastMaxVisible, 1, 10);
         PickupToastDurationSeconds = Math.Clamp(PickupToastDurationSeconds, 1, 10);
+        JunkBelowChaos = Math.Clamp(JunkBelowChaos, 0, 50);
+        CraftMinProfit = Math.Clamp(CraftMinProfit, 0, 20);
+        WaystonePriceFrom = NormalizeWaystonePriceFrom(WaystonePriceFrom);
         ThemeMode = ThemeMode is "light" or "dark" or "system" ? ThemeMode : "system";
         CloseAction = CloseAction is "exit" or "overlay" ? CloseAction : string.Empty;
         UpdateSource = UpdateSource is "cdn" or "native" or "custom" ? UpdateSource : "cdn";
@@ -258,6 +285,11 @@ internal sealed class AppSettings
         CustomRmbPriceUrl = (CustomRmbPriceUrl ?? string.Empty).Trim();
         CustomRmbPriceApiKey = (CustomRmbPriceApiKey ?? string.Empty).Trim();
     }
+
+    private static int[] DefaultWaystonePriceFrom() => [20, 30, 30, 30, 110];
+
+    private static int[] NormalizeWaystonePriceFrom(int[]? value) =>
+        value is { Length: 5 } ? value.Select(least => Math.Clamp(least, 0, 300)).ToArray() : DefaultWaystonePriceFrom();
 
     private static CostPreset CopyCostPreset(CostPreset preset) => new()
     {

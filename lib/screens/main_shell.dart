@@ -7,6 +7,7 @@ import '../app_version.dart';
 import '../dialogs.dart';
 import '../l10n/app_localizations.dart';
 import '../widgets/common.dart';
+import 'map_pricing_tab.dart';
 import 'market_tab.dart';
 import 'cost_settings_tab.dart';
 import 'settings_tab.dart';
@@ -43,6 +44,7 @@ class _MainShellState extends State<MainShell> {
     final pages = [
       StatsTab(controller: widget.controller),
       MarketTab(controller: widget.controller),
+      MapPricingTab(controller: widget.controller),
       CostSettingsTab(controller: widget.controller),
       SettingsTab(
         controller: widget.controller,
@@ -55,6 +57,7 @@ class _MainShellState extends State<MainShell> {
     final entries = [
       ('loot', l.lootStats),
       ('market', l.marketPrices),
+      ('map', l.mapPricing),
       ('currency_exalted', l.costSettings),
       ('settings', l.settings),
     ];

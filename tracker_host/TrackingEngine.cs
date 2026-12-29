@@ -11,7 +11,7 @@ using LootTracker;
 
 namespace LootTracker.App;
 
-internal sealed partial class LootTrackerEngine : IDisposable
+internal sealed partial class LootTrackerEngine : IDisposable, MapPricing.IMarketPrices
 {
     internal enum AutomaticTrackingAction
     {
@@ -418,6 +418,22 @@ internal sealed partial class LootTrackerEngine : IDisposable
 
     /// Whether display names should be shown in Chinese: an explicit language setting wins,
     /// otherwise follow the OS UI language -- the same rule the panel's own locale getter uses.
+    // Prices without manual overrides, for the waystone and tablet labels.
+    string MapPricing.IMarketPrices.League => this.settings.League;
+    bool MapPricing.IMarketPrices.PreferChinese => this.PreferChineseNames;
+    DateTime MapPricing.IMarketPrices.PricesSyncedUtc => this.priceCache.LastSyncUtc;
+    double MapPricing.IMarketPrices.DivineRate => this.priceCache.DivineToExaltedRate;
+
+    double MapPricing.IMarketPrices.PriceOf(string englishName) =>
+        this.priceCache.TryGetExaltedPrice(englishName, out var price) ? price : 0;
+
+    double MapPricing.IMarketPrices.BasePrice(string path, int rarity)
+    {
+        string art = this.PriceKey(path);
+        return this.priceCache.TryGetPriceByArtId(art + RarityVariant(rarity), out var price) && price > 0 ? price
+            : this.priceCache.TryGetPriceByArtId(art, out price) ? price : 0;
+    }
+
     private bool PreferChineseNames => this.settings.Language switch
     {
         "en" => false,
