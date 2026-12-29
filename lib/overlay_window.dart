@@ -566,15 +566,10 @@ class _OverlayResizeFrame extends StatelessWidget {
 /// so this ticks itself between pushes through [AppController.liveMapTime] -- and it does so on its
 /// own subtree, instead of a timer at the top of the overlay rebuilding everything twice a second.
 class _LiveMapTime extends StatefulWidget {
-  const _LiveMapTime({
-    required this.app,
-    this.fontSize,
-    this.textAlign = TextAlign.start,
-  });
+  const _LiveMapTime({required this.app, this.fontSize});
 
   final AppController app;
   final double? fontSize;
-  final TextAlign textAlign;
 
   @override
   State<_LiveMapTime> createState() => _LiveMapTimeState();
@@ -600,7 +595,6 @@ class _LiveMapTimeState extends State<_LiveMapTime> {
   @override
   Widget build(BuildContext context) => Text(
     formatDuration(widget.app.liveMapTime),
-    textAlign: widget.textAlign,
     style: context.numberStyle.copyWith(
       fontSize: widget.fontSize,
       fontWeight: FontWeight.w600,
@@ -901,9 +895,36 @@ class MinimalOverlay extends StatelessWidget {
     final l = AppLocalizations.of(context);
     return LayoutBuilder(
       builder: (context, constraints) {
-        // The compact default is deliberately narrow. Put a metric's label above its value there
-        // so the three bottom metrics retain enough room for their numbers.
-        final stackBottomMetrics = constraints.maxWidth <= 500;
+        // The compact default is deliberately narrow, so the clock beside the map name goes
+        // unlabelled there to leave the name enough room.
+        final narrow = constraints.maxWidth <= 500;
+        final clock = _LiveMapTime(app: app);
+        Widget metric(int flex, String label, Widget value) => Expanded(
+          flex: flex,
+          child: Padding(
+            padding: const EdgeInsets.only(right: 6),
+            child: _InlineLabel(label: label, stacked: true, child: value),
+          ),
+        );
+        Widget revenue(double amount) => _RevenueWithRmb(
+          amount: amount,
+          rate: s.divineRate,
+          divineRmbPrice: app.divineRmbPrice,
+          fontSize: 14,
+        );
+        Widget number(String value) => Text(
+          value,
+          style: context.numberStyle.copyWith(
+            fontSize: 14,
+            fontWeight: FontWeight.w600,
+          ),
+        );
+        const killIcons = [
+          'monster_normal',
+          'monster_magic',
+          'monster_rare',
+          'monster_unique',
+        ];
         return Padding(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
           child: Column(
@@ -912,43 +933,43 @@ class MinimalOverlay extends StatelessWidget {
                 child: Row(
                   children: [
                     Expanded(
-                      flex: 3,
-                      child: Padding(
-                        padding: const EdgeInsets.only(right: 80),
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerLeft,
                         child: Text(
                           s.mapName,
-                          overflow: TextOverflow.ellipsis,
+                          maxLines: 1,
                           style: const TextStyle(fontWeight: FontWeight.w600),
                         ),
                       ),
                     ),
-                    _InlineLabel(
-                      label: l.mapTime,
-                      child: _LiveMapTime(app: app, textAlign: TextAlign.start),
-                    ),
-                    const SizedBox(width: 18),
-                    IconCount(
-                      icon: 'monster_normal',
-                      count: s.currentKills[0],
-                      compact: true,
-                    ),
                     const SizedBox(width: 10),
-                    IconCount(
-                      icon: 'monster_magic',
-                      count: s.currentKills[1],
-                      compact: true,
-                    ),
-                    const SizedBox(width: 10),
-                    IconCount(
-                      icon: 'monster_rare',
-                      count: s.currentKills[2],
-                      compact: true,
-                    ),
-                    const SizedBox(width: 10),
-                    IconCount(
-                      icon: 'monster_unique',
-                      count: s.currentKills[3],
-                      compact: true,
+                    // Large kill counts shrink instead of pushing the map name out.
+                    ConstrainedBox(
+                      constraints: BoxConstraints(
+                        maxWidth: constraints.maxWidth * .62,
+                      ),
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            if (narrow)
+                              Tooltip(message: l.mapTime, child: clock)
+                            else
+                              _InlineLabel(label: l.mapTime, child: clock),
+                            const SizedBox(width: 4),
+                            for (final (index, icon) in killIcons.indexed) ...[
+                              const SizedBox(width: 10),
+                              IconCount(
+                                icon: icon,
+                                count: s.currentKills[index],
+                                compact: true,
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
                     ),
                   ],
                 ),
@@ -957,54 +978,15 @@ class MinimalOverlay extends StatelessWidget {
               Expanded(
                 child: Row(
                   children: [
-                    Expanded(
-                      child: _InlineLabel(
-                        label: l.currentMap,
-                        stacked: stackBottomMetrics,
-                        child: _RevenueWithRmb(
-                          amount: s.currentProfitEx,
-                          rate: s.divineRate,
-                          divineRmbPrice: app.divineRmbPrice,
-                          fontSize: 14,
-                        ),
-                      ),
+                    metric(8, l.currentMap, revenue(s.currentProfitEx)),
+                    metric(8, l.totalRevenue, revenue(s.totalProfitEx)),
+                    metric(8, l.revenuePerHour, revenue(s.perHourEx)),
+                    metric(
+                      6,
+                      l.averageMapTime,
+                      number(formatDuration(s.averageMapTime)),
                     ),
-                    Expanded(
-                      child: _InlineLabel(
-                        label: l.totalRevenue,
-                        stacked: stackBottomMetrics,
-                        child: _RevenueWithRmb(
-                          amount: s.totalProfitEx,
-                          rate: s.divineRate,
-                          divineRmbPrice: app.divineRmbPrice,
-                          fontSize: 14,
-                        ),
-                      ),
-                    ),
-                    Expanded(
-                      child: _InlineLabel(
-                        label: l.revenuePerHour,
-                        stacked: stackBottomMetrics,
-                        child: _RevenueWithRmb(
-                          amount: s.perHourEx,
-                          rate: s.divineRate,
-                          divineRmbPrice: app.divineRmbPrice,
-                          fontSize: 14,
-                        ),
-                      ),
-                    ),
-                    Expanded(
-                      child: _InlineLabel(
-                        label: l.averageMapTime,
-                        stacked: stackBottomMetrics,
-                        child: Text(
-                          formatDuration(s.averageMapTime),
-                          style: context.numberStyle.copyWith(
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ),
-                    ),
+                    metric(4, l.mapCount, number('${s.mapCount}')),
                   ],
                 ),
               ),
@@ -1137,7 +1119,11 @@ class _InlineLabel extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          labelWidget,
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: labelWidget,
+          ),
           const SizedBox(height: 2),
           FittedBox(
             fit: BoxFit.scaleDown,

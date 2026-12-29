@@ -54,6 +54,8 @@ void main() {
         'currentProfitEx': 100,
         'totalProfitEx': 200,
         'perHourEx': 300,
+        'mapName': 'Sacred Reservoir',
+        'mapCount': 123,
         'kills': [9, 9, 9, 9],
         'currentKills': [5, 6, 7, 8],
       },
@@ -84,7 +86,9 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Map time'), findsOneWidget);
+    expect(find.text('Sacred Reservoir'), findsOneWidget);
+    expect(find.text('Maps'), findsOneWidget);
+    expect(find.text('123'), findsOneWidget);
     expect(find.text('Current map'), findsOneWidget);
     expect(find.text('Total revenue'), findsOneWidget);
     expect(find.text('Average map time'), findsOneWidget);
